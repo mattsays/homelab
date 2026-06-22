@@ -32,17 +32,6 @@ module "media" {
   ]
 }
 
-module "openwebui" {
-  source = "./lxc"
-  
-  name = "openwebui"
-  vmid = 110
-  cores = 2
-  memory = 4096
-  rootfs = "25G"
-  start_on_boot = true
-}
-
 module "vaultwarden" {
   source = "./lxc"
   
@@ -99,16 +88,6 @@ module "nextcloud" {
   start_on_boot = true
 }
 
-module "rustdesk-server" {
-  source = "./lxc"
-  
-  name = "rustdesk-server"
-  vmid = 125
-  cores = 1
-  memory = 512
-  start_on_boot = true
-}
-
 module "music" {
   source = "./lxc"
   
@@ -131,40 +110,11 @@ module "romm" {
   mountpoints = [ 
     {
       key = 0
+      storage = "data_1tb"
       mp = "/mnt/roms"
-      size = "20G"
+      size = "50G"
     } 
   ]
-}
-
-module "actualbudget" {
-  source = "./lxc"
-  
-  name = "actualbudget"
-  vmid = 128
-  cores = 2
-  memory = 2048
-  start_on_boot = true
-}
-
-module "grocy" {
-  source = "./lxc"
-  
-  name = "grocy"
-  vmid = 129
-  cores = 1
-  memory = 1024
-  start_on_boot = true
-}
-
-module "books" {
-  source = "./lxc"
-  
-  name = "books"
-  vmid = 130
-  cores = 2
-  memory = 2048
-  start_on_boot = true
 }
 
 module "reactive-resume" {
@@ -174,16 +124,6 @@ module "reactive-resume" {
   vmid = 131
   cores = 2
   memory = 3072
-  start_on_boot = true
-}
-
-module "mealie" {
-  source = "./lxc"
-  
-  name = "mealie"
-  vmid = 132
-  cores = 1
-  memory = 2048
   start_on_boot = true
 }
 
@@ -232,17 +172,6 @@ module "peanut" {
   memory = 4096
   start_on_boot = true
   unprivileged = false
-}
-
-module "gitea" {
-  source = "./lxc"
-
-  name = "gitea"
-  vmid = 136
-  cores = 1
-  memory = 2048
-  rootfs = "8G"
-  start_on_boot = true
 }
 
 ################################

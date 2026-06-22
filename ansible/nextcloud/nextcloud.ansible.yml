@@ -12,6 +12,14 @@
         state: directory
         mode: '0755'
     
+    - name: Copy backup
+      copy:
+        src: backup
+        dest: "/root/"
+        owner: root
+        group: root
+        mode: '0644'
+
     - name: Copy Docker Compose file
       copy:
         src: compose.yml
