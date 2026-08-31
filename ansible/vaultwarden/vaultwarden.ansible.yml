@@ -20,7 +20,12 @@
       copy:
         dest: "{{ base_dir }}/compose.yml"
         src: ./compose.yml
-    
+
+    - name: Copy backup folder
+      copy:
+        dest: "{{ base_dir }}/backup"
+        src: ./vaultwarden-backup/
+        
     - name: Start Docker Compose Services
       command: docker compose -f "{{ base_dir }}/compose.yml" up -d
       args:

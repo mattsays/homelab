@@ -5,7 +5,7 @@ volumes:
 
 services:
   romm:
-    image: rommapp/romm:4.9.0
+    image: rommapp/romm:5.0.0
     container_name: romm
     restart: unless-stopped
     environment:

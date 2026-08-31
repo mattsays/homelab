@@ -34,9 +34,9 @@ pocketid.puccia.org {
 # DNS
 pihole.puccia.org {
         import tls
-	encode zstd gzip
+        encode zstd gzip
         redir / /admin{uri}
-	reverse_proxy 10.0.46.101:80
+        reverse_proxy 10.0.46.101:80
 }
 
 
@@ -156,6 +156,13 @@ navidrome.puccia.org {
         reverse_proxy 10.0.46.126:4533
 }
 
+# Games Stack
+
+questarr.puccia.org, games.puccia.org {
+        import tls
+        reverse_proxy 10.0.46.105:5000
+}
+
 ##### Wireguard
 
 wg.puccia.org {
@@ -212,8 +219,8 @@ parts.puccia.org {
 # Nextcloud
 
 https://cloud.puccia.org:443 {
-	import tls
-	reverse_proxy 10.0.46.124:11000
+        import tls
+        reverse_proxy 10.0.46.124:11000
 }
 
 # Romm Manager
@@ -234,10 +241,10 @@ muos.puccia.org {
 
 finance.puccia.org {
         import tls
-        reverse_proxy 10.0.46.128:5006
+        reverse_proxy 10.0.46.128:3000
 }
 
-# Grocy 
+# Grocy
 
 grocy.puccia.org {
         import tls
@@ -273,13 +280,6 @@ mealie.puccia.org {
 latex.puccia.org {
         import tls
         reverse_proxy 10.0.46.133:80
-}
-
-# OpenWebUI
-
-ai.puccia.org {
-        import tls
-        reverse_proxy 10.0.46.110:3000
 }
 
 # Homebox
@@ -320,4 +320,15 @@ nut.puccia.org {
 git.puccia.org {
         import tls
         reverse_proxy 10.0.46.136:3000
+}
+
+# NetBoot
+
+http://boot.puccia.org {
+        reverse_proxy 10.0.46.137:8080
+}
+
+netboot.puccia.org {
+        import tls
+        reverse_proxy 10.0.46.137:3000
 }

@@ -13,7 +13,7 @@ puccia:
     ddns:
       ansible_host: 10.0.46.112
     vaultwarden:
-      ansible_host: 10.0.46.113
+      ansible_host: 10.0.46.117
     couchdb:
       ansible_host: 10.0.46.114
     immich:
@@ -34,6 +34,8 @@ puccia:
 
     loki:
       ansible_host: 10.0.46.122
+    reality:
+      ansible_host: 10.0.46.136
   vars:
     ansible_user: root
     ansible_ssh_private_key_file: ~/.ssh/puccia.key

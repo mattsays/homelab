@@ -6,7 +6,7 @@ if [ -z "$1" ]; then
 fi
 
 SERVICE="$1"
-BASE_FOLDER='~/Documents/homelab/ansible'
+BASE_FOLDER='/Users/mattia/Documents/homelab/ansible'
 INVENTORY_FILE="$BASE_FOLDER/inventory.yaml"
 TERRAFORM_FILE="$BASE_FOLDER/../terraform/main.tf"
 SSH_KEY="~/.ssh/puccia.key"
