@@ -1,0 +1,89 @@
+# Network
+
+Measured from the node on **2026-11-29**. The physical network (ISP, FRITZ!Box,
+switches, access points, VLANs) is **out of scope by owner decision**: it is not
+documented here and nothing in this file depends on its details.
+
+## Bridges on the node
+
+| Bridge | Address | Physical ports | Purpose |
+| --- | --- | --- | --- |
+| `vmbr0` | `192.168.1.87/24`, gw `192.168.1.1` | `enp2s0` (Realtek RTL8111 GbE) | home LAN uplink, NAT egress |
+| `vmbr1` | `10.0.46.1/24` | none | private service network, no DHCP |
+
+`wlp1s0` (Realtek RTL8821CE) is down and unused. All containers sit on `vmbr1`
+with static addresses; the node routes `.46.0/24` out through `vmbr0` with
+`MASQUERADE`.
+
+## Public ingress (the entire surface)
+
+Three DNAT rules exist, all from `192.168.1.87` on `vmbr0`:
+
+| Proto / port | Target | Purpose |
+| --- | --- | --- |
+| tcp 443 | `10.0.46.136` | Xray REALITY |
+| udp 443 | `10.0.46.138` | sing-box / Hysteria2 |
+| udp 51820 | `10.0.46.120` | WireGuard |
+
+There is **no HTTP/HTTPS ingress to Caddy from the internet**, and the owner
+confirms nothing else is published. Everything user-facing is reached over
+WireGuard or Tailscale, or from the home LAN. Caddy terminates TLS with a
+wildcard certificate obtained via DNS-01, which is consistent with having no
+public HTTP endpoint.
+
+## Addressing convention
+
+`10.0.46.<vmid>` for every container, without exception: VMID 100 → `.100`,
+VMID 142 → `.142`. Verified across all 37 containers. The convention is also
+what makes the `<vmid>`-as-octet plan safe, and it is the single reason the
+inventory must keep VMIDs stable.
+
+One deviation: CT 111 (`myspeed`) is the only container whose `nameserver` is
+`192.168.1.1`; everything else either has no explicit `nameserver` (inherits the
+template's `resolv.conf` at creation) or points at the Pi-hole.
+
+## DNS
+
+- **Pi-hole** (`10.0.46.101`, VMID 101) is the resolver that turns
+  `*.puccia.org` into the private `10.0.46.x` addresses. It is what makes the
+  flat private network usable from a browser.
+- Only three containers set it explicitly as `nameserver`: 105 (`media`),
+  118 (`scrutiny`), 121 (`caddy`). The others rely on whatever `resolv.conf`
+  the template (or Proxmox) wrote at creation, so DNS behaviour across the fleet
+  is *not* uniform.
+- Public DNS is Cloudflare. **The public IP is dynamic**; the only automation is
+  the DDNS container (`10.0.46.112`) updating a Cloudflare record.
+- No split-horizon or external DNS zone is used beyond that: `puccia.org` names
+  for internal services resolve only through Pi-hole.
+
+## VPNs
+
+| Overlay | Container | Role |
+| --- | --- | --- |
+| WireGuard | `10.0.46.120`, `51820/udp` | main remote access, full route to `10.0.46.0/24` |
+| Tailscale | `10.0.46.123` | three separate jobs (below) |
+
+Tailscale is used for three distinct things:
+
+1. **Fallback access** to the private network if WireGuard is unavailable.
+2. **Exit node**, provided by CT 110 (`exit`).
+3. **NFS client for a friend's media library**: `media` mounts
+   `100.102.64.96:/home/admin_0/media-stack/automatic-media/{movies,tv-shows}`
+   read-only on `/mnt/pippo/*` over Tailscale.
+
+The NFS mounts are an **external dependency outside the owner's control**: if the
+friend's server or the Tailscale link is down, the media stack loses its library
+(and the mounts are `hard`, so I/O blocks rather than failing).
+
+## Risks
+
+- Pi-hole is a single point of failure for *names*, not for connectivity: if it
+  dies, services stay reachable by IP but every `*.puccia.org` breaks, including
+  the Caddy admin route.
+- Half the fleet has no explicit DNS configuration, so changing the resolver
+  means touching containers, not one place.
+- The three public ports are all proxy/VPN daemons on containers that the owner
+  currently describes as candidates for decommissioning (`reality`, `singbox`).
+  Removing them silently would close the only ingress paths.
+- `vmbr1` has no DHCP: every new container needs a static address allocated by
+  hand or by the topology definition.
