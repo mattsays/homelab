@@ -22,6 +22,4 @@ devenv.local.nix
 # pre-commit
 .pre-commit-config.yaml
 
-flake.lock
-
 backblaze_passwd
