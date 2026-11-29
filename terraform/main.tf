@@ -151,7 +151,6 @@ module "spoolman" {
 
 }
 
-
 module "plantit" {
   source        = "./lxc"
   name          = "plantit"
@@ -161,7 +160,6 @@ module "plantit" {
   rootfs        = "8G"
   start_on_boot = true
 }
-
 
 module "peanut" {
   source = "./lxc"
@@ -201,4 +199,74 @@ resource "terraform_data" "reality_forwarding" {
   }
 }
 
+module "singbox" {
+  source = "./lxc"
+
+  name          = "singbox"
+  vmid          = 138
+  cores         = 1
+  memory        = 512
+  rootfs        = "4G"
+  start_on_boot = true
+
+  depends_on = [terraform_data.singbox_forwarding]
+}
+
+# Abilita e verifica il routing IPv4 sul nodo prima di creare il container.
+resource "terraform_data" "singbox_forwarding" {
+  triggers_replace = [
+    filesha256("../ansible/proxmox/singbox-forwarding.ansible.yml"),
+    var.proxmox_ansible_host,
+  ]
+
+  provisioner "local-exec" {
+    working_dir = "../ansible"
+    command     = "ansible-playbook -u root --key-file ${var.ansible_ssh_private_key} -i ${var.proxmox_ansible_host}, proxmox/singbox-forwarding.ansible.yml"
+  }
+}
+
+module "anki" {
+  source = "./lxc"
+
+  name          = "anki"
+  vmid          = 139
+  cores         = 1
+  memory        = 1024
+  rootfs        = "16G"
+  start_on_boot = true
+}
+
+module "openchamber" {
+  source = "./lxc"
+
+  name          = "openchamber"
+  vmid          = 140
+  cores         = 4
+  memory        = 8192
+  rootfs        = "32G"
+  start_on_boot = true
+}
+
 ################################
+module "tev1" {
+  source = "./lxc"
+
+  name          = "tev1"
+  vmid          = 141
+  cores         = 4
+  memory        = 8192
+  rootfs        = "24G"
+  start_on_boot = true
+}
+
+# SearXNG — meta-motore di ricerca keyless per DeepSeek Harness
+module "searxng" {
+  source = "./lxc"
+
+  name          = "searxng"
+  vmid          = 142
+  cores         = 2
+  memory        = 2048
+  rootfs        = "8G"
+  start_on_boot = true
+}

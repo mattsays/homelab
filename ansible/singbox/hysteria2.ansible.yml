@@ -1,0 +1,195 @@
+---
+- name: Prepare certificate issuer on Caddy
+  hosts: caddy
+  become: true
+  tasks:
+    - name: Install certificate tools
+      ansible.builtin.apt:
+        name: [certbot, python3-certbot-dns-cloudflare, openssh-client]
+        state: present
+        update_cache: true
+    - name: Protect existing Cloudflare credentials
+      ansible.builtin.file:
+        path: /opt/caddy/certbot/cloudflare.ini
+        state: file
+        owner: root
+        group: root
+        mode: '0600'
+    - name: Create certificate deployment directory
+      ansible.builtin.file:
+        path: /etc/singbox-cert-deploy
+        state: directory
+        mode: '0700'
+    - name: Generate a dedicated certificate transfer key
+      ansible.builtin.command: ssh-keygen -t ed25519 -N '' -f /etc/singbox-cert-deploy/id_ed25519
+      args:
+        creates: /etc/singbox-cert-deploy/id_ed25519
+    - name: Read the deployment public key
+      ansible.builtin.slurp:
+        src: /etc/singbox-cert-deploy/id_ed25519.pub
+      register: certificate_deploy_key
+
+- name: Configure Hysteria 2 on sing-box
+  hosts: singbox
+  become: true
+  tasks:
+    - name: Install certificate validation tools
+      ansible.builtin.apt:
+        name: [openssl, python3]
+        state: present
+    - name: Prepare private configuration directories
+      ansible.builtin.file:
+        path: '{{ item }}'
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+      loop: [/etc/sing-box, /etc/sing-box/tls]
+    - name: Generate persistent client credentials
+      ansible.builtin.shell: umask 077; openssl rand -hex 32 > /etc/sing-box/hysteria2.password
+      args:
+        creates: /etc/sing-box/hysteria2.password
+      no_log: true
+    - name: Read client credentials
+      ansible.builtin.slurp:
+        src: /etc/sing-box/hysteria2.password
+      register: hy2_password
+      no_log: true
+    - name: Install Hysteria 2 configuration
+      ansible.builtin.copy:
+        dest: /etc/sing-box/config.json
+        owner: root
+        group: root
+        mode: '0600'
+        content: >-
+          {{ {'log': {'level': 'info'},
+              'inbounds': [{'type': 'hysteria2', 'tag': 'hy2-in',
+                'listen': '0.0.0.0', 'listen_port': 443,
+                'users': [{'name': 'mattia', 'password': hy2_password.content | b64decode | trim}],
+                'tls': {'enabled': true, 'server_name': 'ddns.puccia.org',
+                  'certificate_path': '/etc/sing-box/tls/current/fullchain.pem',
+                  'key_path': '/etc/sing-box/tls/current/privkey.pem'}}],
+              'outbounds': [{'type': 'direct', 'tag': 'direct'}],
+              'route': {'final': 'direct'}} | to_nice_json }}
+      no_log: true
+      register: hy2_configuration
+    - name: Install restricted certificate receiver
+      ansible.builtin.copy:
+        src: files/install-certificate.py
+        dest: /usr/local/sbin/singbox-install-certificate
+        owner: root
+        group: root
+        mode: '0700'
+    - name: Authorize certificate transfer only from Caddy
+      ansible.posix.authorized_key:
+        user: root
+        key: '{{ hostvars["caddy"].certificate_deploy_key.content | b64decode | trim }}'
+        key_options: 'restrict,from="10.0.46.121",command="/usr/local/sbin/singbox-install-certificate"'
+        state: present
+    - name: Read SSH host key over the Ansible connection
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: singbox_host_key
+    - name: Record client connection URI privately
+      ansible.builtin.copy:
+        dest: /root/hysteria2-client.txt
+        mode: '0600'
+        content: |
+          hysteria2://{{ hy2_password.content | b64decode | trim }}@ddns.puccia.org:443/?sni=ddns.puccia.org#home
+      no_log: true
+
+- name: Issue and automatically deliver the dedicated certificate
+  hosts: caddy
+  become: true
+  tasks:
+    - name: Pin the sing-box SSH host key
+      ansible.builtin.copy:
+        dest: /etc/singbox-cert-deploy/known_hosts
+        mode: '0600'
+        content: '10.0.46.138 {{ hostvars["singbox"].singbox_host_key.content | b64decode | trim }}'
+    - name: Create renewal hook directory
+      ansible.builtin.file:
+        path: /etc/letsencrypt/renewal-hooks/deploy
+        state: directory
+        mode: '0755'
+    - name: Install certificate deployment hook
+      ansible.builtin.copy:
+        src: files/deploy-certificate
+        dest: /etc/letsencrypt/renewal-hooks/deploy/50-singbox
+        mode: '0700'
+    - name: Issue the dedicated certificate with Cloudflare DNS validation
+      ansible.builtin.command:
+        argv:
+          - certbot
+          - certonly
+          - --non-interactive
+          - --agree-tos
+          - --email
+          - certs@puccia.org
+          - --dns-cloudflare
+          - --dns-cloudflare-credentials
+          - /opt/caddy/certbot/cloudflare.ini
+          - --dns-cloudflare-propagation-seconds
+          - '60'
+          - --cert-name
+          - ddns.puccia.org
+          - -d
+          - ddns.puccia.org
+      args:
+        creates: /etc/letsencrypt/live/ddns.puccia.org/fullchain.pem
+    - name: Deliver certificate now (also repairs a previous failed delivery)
+      ansible.builtin.command: /etc/letsencrypt/renewal-hooks/deploy/50-singbox
+      register: certificate_delivery
+      changed_when: "'Certificate installed' in certificate_delivery.stdout"
+    - name: Enable scheduled certificate renewals
+      ansible.builtin.systemd:
+        name: certbot.timer
+        enabled: true
+        state: started
+    - name: Install delivery retry service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/singbox-certificate.service
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Deliver current certificate to sing-box
+          Wants=network-online.target
+          After=network-online.target
+          [Service]
+          Type=oneshot
+          ExecStart=/etc/letsencrypt/renewal-hooks/deploy/50-singbox
+    - name: Install delivery retry timer
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/singbox-certificate.timer
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Retry sing-box certificate delivery
+          [Timer]
+          OnCalendar=*-*-* 00,12:00:00
+          RandomizedDelaySec=300
+          Persistent=true
+          [Install]
+          WantedBy=timers.target
+    - name: Enable delivery retries
+      ansible.builtin.systemd:
+        name: singbox-certificate.timer
+        daemon_reload: true
+        enabled: true
+        state: started
+
+- name: Validate and start Hysteria 2
+  hosts: singbox
+  become: true
+  tasks:
+    - name: Validate sing-box configuration
+      ansible.builtin.command: sing-box check -c /etc/sing-box/config.json
+      changed_when: false
+    - name: Enable sing-box and apply changed configuration
+      ansible.builtin.systemd:
+        name: sing-box
+        enabled: true
+        state: '{{ "restarted" if hy2_configuration.changed else "started" }}'
+    - name: Verify service is active
+      ansible.builtin.command: systemctl is-active --quiet sing-box
+      changed_when: false

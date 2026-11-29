@@ -36,6 +36,19 @@ puccia:
       ansible_host: 10.0.46.122
     reality:
       ansible_host: 10.0.46.136
+    singbox:
+      ansible_host: 10.0.46.138
+    anki:
+      ansible_host: 10.0.46.139
+      docker: true
+    openchamber:
+      ansible_host: 10.0.46.140
+    tev1:
+      ansible_host: 10.0.46.141
+      docker: true
+    searxng:
+      ansible_host: 10.0.46.142
+      docker: true
   vars:
     ansible_user: root
     ansible_ssh_private_key_file: ~/.ssh/puccia.key

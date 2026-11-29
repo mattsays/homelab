@@ -1,0 +1,67 @@
+---
+- import_playbook: singbox-forwarding.ansible.yml
+
+- name: Forward Hysteria 2 UDP to sing-box
+  hosts: all
+  become: true
+  tasks:
+    - name: Inspect existing NAT rules
+      ansible.builtin.command: iptables -t nat -S PREROUTING
+      register: existing_nat
+      changed_when: false
+    - name: Refuse to shadow another UDP 443 destination
+      ansible.builtin.assert:
+        that:
+          - "'--to-destination 10.0.46.138:443' in item"
+        fail_msg: 'UDP 443 already has another DNAT destination; inspect before changing: {{ item }}'
+      loop: '{{ existing_nat.stdout_lines }}'
+      when:
+        - "' -p udp ' in item"
+        - "' --dport 443 ' in item"
+        - "' -j DNAT ' in item"
+    - name: Verify persistence support already exists
+      ansible.builtin.stat:
+        path: /etc/iptables/rules.v4
+      register: persistent_rules
+    - name: Require existing iptables persistence
+      ansible.builtin.assert:
+        that: persistent_rules.stat.exists
+        fail_msg: Configure iptables persistence on Proxmox before applying these rules
+    - name: Forward incoming UDP 443
+      ansible.builtin.iptables:
+        table: nat
+        chain: PREROUTING
+        destination: 192.168.1.87/32
+        in_interface: vmbr0
+        protocol: udp
+        destination_port: '443'
+        jump: DNAT
+        to_destination: 10.0.46.138:443
+        state: present
+      notify: Persist iptables rules
+    - name: Allow Hysteria 2 incoming traffic before any drop rules
+      ansible.builtin.iptables:
+        chain: FORWARD
+        action: insert
+        in_interface: vmbr0
+        destination: 10.0.46.138/32
+        protocol: udp
+        destination_port: '443'
+        ctstate: [NEW, ESTABLISHED]
+        jump: ACCEPT
+      notify: Persist iptables rules
+    - name: Allow Hysteria 2 replies
+      ansible.builtin.iptables:
+        chain: FORWARD
+        action: insert
+        out_interface: vmbr0
+        source: 10.0.46.138/32
+        protocol: udp
+        source_port: '443'
+        ctstate: [ESTABLISHED]
+        jump: ACCEPT
+      notify: Persist iptables rules
+  handlers:
+    - name: Persist iptables rules
+      ansible.builtin.shell: iptables-save > /etc/iptables/rules.v4
+      changed_when: true

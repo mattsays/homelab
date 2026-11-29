@@ -1,0 +1,52 @@
+---
+- name: Install sing-box from the official SagerNet repository
+  hosts: all
+  become: true
+  tasks:
+    - name: Install repository prerequisites
+      ansible.builtin.apt:
+        name: ca-certificates
+        state: present
+        update_cache: true
+
+    - name: Create the APT keyring directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: '0755'
+
+    - name: Download the official SagerNet signing key
+      ansible.builtin.get_url:
+        url: https://sing-box.app/gpg.key
+        dest: /etc/apt/keyrings/sagernet.asc
+        mode: '0644'
+
+    - name: Configure the official stable APT repository
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/sagernet.sources
+        mode: '0644'
+        content: |
+          Types: deb
+          URIs: https://deb.sagernet.org/
+          Suites: *
+          Components: *
+          Enabled: yes
+          Signed-By: /etc/apt/keyrings/sagernet.asc
+
+    - name: Install stable sing-box without starting an unconfigured service
+      ansible.builtin.apt:
+        name: sing-box
+        state: present
+        update_cache: true
+        policy_rc_d: 101
+
+    - name: Verify the installed sing-box binary
+      ansible.builtin.command: sing-box version
+      register: singbox_version
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Show the installed version
+      ansible.builtin.debug:
+        var: singbox_version.stdout_lines
+      when: not ansible_check_mode

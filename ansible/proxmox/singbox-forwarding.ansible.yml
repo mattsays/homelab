@@ -1,0 +1,26 @@
+---
+- name: Enable and verify IPv4 forwarding on Proxmox for sing-box
+  hosts: all
+  become: true
+  tasks:
+    - name: Enable IPv4 forwarding persistently
+      ansible.posix.sysctl:
+        name: net.ipv4.ip_forward
+        value: '1'
+        state: present
+        sysctl_file: /etc/sysctl.d/99-singbox-forwarding.conf
+        sysctl_set: true
+        reload: true
+
+    - name: Read the active IPv4 forwarding flag
+      ansible.builtin.command: sysctl -n net.ipv4.ip_forward
+      register: singbox_forwarding
+      changed_when: false
+      check_mode: false
+
+    - name: Verify IPv4 forwarding is active
+      ansible.builtin.assert:
+        that:
+          - singbox_forwarding.stdout | trim == '1'
+        fail_msg: IPv4 forwarding is disabled on Proxmox
+      when: not ansible_check_mode

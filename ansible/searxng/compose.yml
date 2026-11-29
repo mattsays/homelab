@@ -1,0 +1,12 @@
+services:
+  searxng:
+    image: searxng/searxng:2026.11.13-219b63b20
+    container_name: searxng
+    restart: unless-stopped
+    env_file: ./secrets.env
+    environment:
+      SEARXNG_BASE_URL: http://10.0.46.142:8888/
+    ports:
+      - "8888:8080"
+    volumes:
+      - ./config:/etc/searxng

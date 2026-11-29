@@ -1,0 +1,24 @@
+[Unit]
+Description=OpenChamber server (OpenCode host)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/openchamber
+EnvironmentFile=/opt/openchamber/secrets.env
+Environment=HOME=/root
+Environment=PATH=/usr/local/bin:/usr/bin:/bin:/root/.opencode/bin
+Environment=OPENCHAMBER_HOST=0.0.0.0
+Environment=OPENCHAMBER_DATA_DIR=/opt/openchamber/data
+Environment=OPENCHAMBER_CHATS_DIR=/opt/openchamber/chats
+Environment=OPENCHAMBER_LAN_URL=https://code.puccia.org
+Environment=OPENCODE_BINARY=/usr/local/bin/opencode
+Environment=OPENCODE_DATA_DIR=/opt/openchamber/opencode
+ExecStart=/usr/local/bin/openchamber --foreground --port 3000
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

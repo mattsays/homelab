@@ -109,6 +109,11 @@ sonarr.puccia.org {
         reverse_proxy 10.0.46.105:8989
 }
 
+mediadash.puccia.org {
+        import tls
+        reverse_proxy 10.0.46.105:8048
+}
+
 radarr.puccia.org {
         import tls
         reverse_proxy 10.0.46.105:7878
@@ -137,6 +142,11 @@ qbit.puccia.org {
 ytdl.puccia.org {
         import tls
         reverse_proxy 10.0.46.105:8082
+}
+
+downloads.puccia.org {
+        import tls
+        reverse_proxy 10.0.46.105:8084
 }
 
 # Music Stack
@@ -331,4 +341,35 @@ http://boot.puccia.org {
 netboot.puccia.org {
         import tls
         reverse_proxy 10.0.46.137:3000
+}
+
+# Anki sync server (AMGI)
+
+anki.puccia.org {
+        import tls
+        reverse_proxy 10.0.46.139:8080 {
+                transport http {
+                        read_buffer 512k
+                }
+        }
+}
+
+# Tev1 decision API
+dec.puccia.org {
+        import tls
+        reverse_proxy 10.0.46.141:11434
+}
+
+# OpenChamber
+
+code.puccia.org {
+        import tls
+        reverse_proxy 10.0.46.140:3000
+}
+
+# SearXNG (ricerca keyless per DeepSeek Harness)
+
+search.puccia.org {
+        import tls
+        reverse_proxy 10.0.46.142:8888
 }

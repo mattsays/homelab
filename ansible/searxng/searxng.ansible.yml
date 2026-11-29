@@ -1,0 +1,81 @@
+---
+- import_playbook: ../docker/docker.ansible.yml
+
+- name: Install SearXNG
+  hosts: all
+  become: true
+  vars:
+    base_dir: /opt/searxng
+
+  tasks:
+    - name: Create necessary directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - "{{ base_dir }}"
+        - "{{ base_dir }}/config"
+
+    - name: Copy compose.yml
+      ansible.builtin.copy:
+        dest: "{{ base_dir }}/compose.yml"
+        src: ./compose.yml
+        mode: '0644'
+
+    - name: Copy settings.yml
+      ansible.builtin.copy:
+        dest: "{{ base_dir }}/config/settings.yml"
+        src: ./settings.yml
+        mode: '0644'
+      register: searxng_settings
+
+    - name: Copy secrets.env
+      ansible.builtin.copy:
+        dest: "{{ base_dir }}/secrets.env"
+        src: ./secrets.env
+        mode: '0600'
+
+    - name: Start Docker Compose Services
+      ansible.builtin.command: docker compose -f "{{ base_dir }}/compose.yml" up -d
+      args:
+        chdir: "{{ base_dir }}"
+
+    # SearXNG legge settings.yml solo all'avvio: senza restart una modifica
+    # al file non avrebbe effetto.
+    - name: Restart SearXNG when settings.yml changed
+      ansible.builtin.command: docker compose -f "{{ base_dir }}/compose.yml" restart searxng
+      args:
+        chdir: "{{ base_dir }}"
+      when: searxng_settings.changed
+
+    # Aspetta che l'API risponda *e* che restituisca risultati: il solo 200
+    # non basta, un engine appena avviato può restituire una lista vuota.
+    # Girato dal controller sulla porta pubblicata: verifica esattamente il
+    # path che usera' dsh-free-search (LAN, porta 8888).
+    - name: Wait for the JSON API to return results
+      ansible.builtin.uri:
+        url: "http://{{ ansible_host }}:8888/search?q=deepseek&format=json"
+        status_code: 200
+      delegate_to: localhost
+      become: false
+      register: searxng_api
+      until: >-
+        searxng_api.status == 200 and
+        (searxng_api.json.results | default([]) | length > 0)
+      retries: 30
+      delay: 2
+      failed_when: false
+
+    - name: Require at least one result
+      ansible.builtin.assert:
+        that:
+          - searxng_api.status == 200
+          - searxng_api.json.results | default([]) | length > 0
+        fail_msg: >-
+          SearXNG non restituisce risultati: controlla search.formats
+          (deve includere json) e gli engine attivi su /preferences.
+
+    - name: Show the endpoint
+      ansible.builtin.debug:
+        msg: "SearXNG pronto su http://{{ ansible_host }}:8888/search?q=...&format=json"
