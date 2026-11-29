@@ -13,7 +13,7 @@ A container can be `TF` and `AN`.
 | VMID | Name | State | CPU · RAM | Rootfs | Data mount | IaC | Role | In use |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 100 | lldap | running | 1 · 512M | 4G | — | — | LDAP directory, paired with PocketID | yes |
-| 101 | pihole | running | 2 · 1G | 5G | — | — | Internal DNS: 8 A records + 67 CNAMEs, most pointing at Caddy | yes |
+| 101 | pihole | running | 2 · 1G | 5G | — | — | Internal DNS: 8 A records + 58 CNAMEs, most pointing at Caddy | yes |
 | 102 | plantit | running | 4 · 2G | 8G | — | TF | Plant tracking | **no** |
 | 103 | ntfy | running | 1 · 512M | 2G | — | — | Push notifications | yes |
 | 104 | pocketid | running | 2 · 2G | 8G | — | TF+AN | OIDC identity provider | yes |
@@ -21,14 +21,14 @@ A container can be `TF` and `AN`.
 | 106 | pippoquorum | running | 1 · 1G | 8G | — | — | Quorum board (owner: keep) | yes |
 | 107 | grafana | running | 2 · 512M | 2G | — | — | Dashboards | **no** (considering Beszel) |
 | 108 | influxdb | running | 2 · 2G | 8G | — | — | Time-series DB behind Grafana | **no** |
-| 109 | firefox | **stopped** | 1 · 2G | 8G | — | AN | Browser in a container | no |
+| 109 | firefox | **stopped** | 1 · 2G | 8G | — | AN | Browser in a container | yes |
 | 110 | exit | running | 1 · 1G | 8G | — | — | Tailscale exit node | yes |
-| 111 | myspeed | running | 1 · 1G | 4G | — | — | LAN speed tracking | not stated |
+| 111 | myspeed | running | 1 · 1G | 4G | — | — | LAN speed tracking | yes |
 | 112 | ddns | running | 1 · 2G | 2G | — | — | Cloudflare dynamic DNS updater | yes |
 | 114 | apache-couchdb | running | 2 · 2G | 10G | — | — | CouchDB (Obsidian sync) | yes |
 | 115 | scrapy | **stopped** | 4 · 2G | 16G | `big_data` **gone** | — | Scraper | **no** (unbootable) |
 | 117 | vaultwarden | running | 1 · 512M | 8G | — | TF+AN | Password manager (+ dead `todo`/`parts` routes) | yes |
-| 118 | scrutiny | running | 1 · 1G | 8G | — | — | Disk SMART dashboard | not stated |
+| 118 | scrutiny | running | 1 · 1G | 8G | — | — | Disk SMART dashboard | yes |
 | 119 | immich | running | 2 · 4G | 32G | `data_ssd` 80G `/mnt/cloud` | TF+AN | Photos | yes · **critical data** |
 | 120 | wireguard | running | 1 · 512M | 4G | — | — | Main VPN, `51820/udp` | yes |
 | 121 | caddy | running | 1 · 1G | 8G | — | TF+AN | Reverse proxy + wildcard TLS | yes |

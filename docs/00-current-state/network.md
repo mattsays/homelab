@@ -61,7 +61,7 @@ through the proxy:
 | `oracle.puccia.org` | `10.0.0.8` | PBS VPS, over the WireGuard link inside Caddy |
 | `rustico.puccia.org` | `10.0.0.5` | remote WireGuard peer |
 
-**2. Sixty-seven CNAME records** (`/etc/dnsmasq.d/05-pihole-custom-cname.conf`),
+**2. Fifty-eight CNAME records** (`/etc/dnsmasq.d/05-pihole-custom-cname.conf`),
 almost all of them to `net.puccia.org`. Two are chained:
 `navidrome → music → net` and `pvebackups → pbs → net`.
 
@@ -86,9 +86,12 @@ browser → photos.puccia.org
 - The certificate is a wildcard, so this scheme accepts any name without
   touching TLS.
 
-Nine names resolve but have **no route** in the deployed Caddyfile — they reach
-Caddy and get a 404: `beat`, `borg`, `chat`, `docs`, `drop`, `lidarr`, `llama`,
-`musica`, `netflics`. One route has no name: `todo.puccia.org`.
+Nine names used to resolve with **no route** in the deployed Caddyfile — they
+reached Caddy and got a 404: `beat`, `borg`, `chat`, `docs`, `drop`, `lidarr`,
+`llama`, `musica`, `netflics`. They were **removed from Pi-hole on 2026-11-29**
+and now answer NXDOMAIN (previous file kept at
+`/root/05-pihole-custom-cname.conf.bak-20261129` inside CT 101). One route still
+has no name: `todo.puccia.org`.
 
 Other DNS facts:
 

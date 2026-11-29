@@ -30,7 +30,7 @@ separate thing to migrate.
 
 | If this dies | What breaks |
 | --- | --- |
-| 101 pihole | All `*.puccia.org` names: 8 A records + 67 CNAMEs, most of which point at `net.puccia.org` (Caddy). Services stay reachable by IP. |
+| 101 pihole | All `*.puccia.org` names: 8 A records + 58 CNAMEs, most of which point at `net.puccia.org` (Caddy). Services stay reachable by IP. |
 | 121 caddy | Every HTTPS hostname — and, through `net.puccia.org`, the *address* of about 60 of them. Upstreams stay reachable by `IP:port`. |
 | 104 pocketid | Logins on every service that uses OIDC. SSH and the Proxmox UI (key/WebAuthn) are unaffected. |
 | 100 lldap | Anything authenticating via LDAP; PocketID itself keeps working |
@@ -49,7 +49,7 @@ datasets share one external USB disk.
 
 This is not a proxy configuration with a DNS zone next to it. It is **the**
 service map: the deployed Caddyfile declares **60 hostnames**, while Pi-hole only
-publishes 8 A records and 67 CNAMEs — most of them all pointing at
+publishes 8 A records and 58 CNAMEs — most of them all pointing at
 `net.puccia.org`, which is Caddy. DNS says "go to Caddy"; Caddy says where the
 service actually is.
 
@@ -76,12 +76,13 @@ Two things matter for any migration:
 | `mealie.puccia.org` | `.132:9925` | no container 132 |
 | `muos.puccia.org` | `100.70.61.50:9090` | a Tailscale device, not a container |
 
-The reverse mismatch exists too: **nine names are published in Pi-hole with no
-route at all** — `beat`, `borg`, `chat`, `docs`, `drop`, `lidarr`, `llama`,
-`musica`, `netflics`. They resolve to Caddy and get a 404. If the migration
-builds the route list from the Caddyfile it will silently drop nine names that
-users may still have in a bookmark; if it builds it from DNS it will invent nine
-routes. `topology.nix` has to be the arbiter, not either file.
+The reverse mismatch used to exist too: nine names were published in Pi-hole with
+no route at all — `beat`, `borg`, `chat`, `docs`, `drop`, `lidarr`, `llama`,
+`musica`, `netflics`. They were removed from DNS on 2026-11-29 (backup on CT 101
+at `/root/05-pihole-custom-cname.conf.bak-20261129`), so the CNAME layer and the
+Caddyfile now differ by exactly one entry: `todo.puccia.org` has a route and no
+name. That asymmetry is the reason `topology.nix` has to be the arbiter when the
+route list is generated — neither file alone is complete.
 
 ## External services
 
