@@ -39,7 +39,6 @@ pihole.puccia.org {
         reverse_proxy 10.0.46.101:80
 }
 
-
 # Utils
 
 lan.puccia.org {
@@ -80,7 +79,6 @@ ntfy.puccia.org {
         import tls
         reverse_proxy 10.0.46.103
 }
-
 
 # Media Arr Stack
 
@@ -180,7 +178,6 @@ wg.puccia.org {
         reverse_proxy 10.0.46.120:10086
 }
 
-
 ##### CLOUD #######
 #
 # Immich
@@ -204,26 +201,11 @@ firefox.puccia.org {
         reverse_proxy 10.0.46.109:5800
 }
 
-
-# ToDo app
-
-todo.puccia.org {
-        import tls
-        reverse_proxy 10.0.46.117:3456
-}
-
 # Scrutiny
 
 smart.puccia.org {
         import tls
         reverse_proxy 10.0.46.118:8080
-}
-
-# PartsDB
-
-parts.puccia.org {
-        import tls
-        reverse_proxy 10.0.46.117
 }
 
 # Nextcloud
@@ -247,13 +229,6 @@ muos.puccia.org {
     reverse_proxy 100.70.61.50:9090
 }
 
-# Firefly Finance Manager
-
-finance.puccia.org {
-        import tls
-        reverse_proxy 10.0.46.128:3000
-}
-
 # Grocy
 
 grocy.puccia.org {
@@ -261,35 +236,11 @@ grocy.puccia.org {
         reverse_proxy 10.0.46.129:9283
 }
 
-# Calibre
-
-calibre.puccia.org {
-        import tls
-        reverse_proxy 10.0.46.130:8080
-}
-
-
 # Reactive Resume
 
 resume.puccia.org {
         import tls
         reverse_proxy 10.0.46.131:3000
-}
-
-
-# Mealie
-
-mealie.puccia.org {
-        import tls
-        reverse_proxy 10.0.46.132:9925
-}
-
-
-# Overleaf
-
-latex.puccia.org {
-        import tls
-        reverse_proxy 10.0.46.133:80
 }
 
 # Homebox
@@ -323,24 +274,6 @@ plantsapi.puccia.org {
 nut.puccia.org {
         import tls
         reverse_proxy 10.0.46.135:3000
-}
-
-# Gitea
-
-git.puccia.org {
-        import tls
-        reverse_proxy 10.0.46.136:3000
-}
-
-# NetBoot
-
-http://boot.puccia.org {
-        reverse_proxy 10.0.46.137:8080
-}
-
-netboot.puccia.org {
-        import tls
-        reverse_proxy 10.0.46.137:3000
 }
 
 # Anki sync server (AMGI)
