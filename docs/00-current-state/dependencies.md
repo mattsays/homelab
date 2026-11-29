@@ -30,8 +30,8 @@ separate thing to migrate.
 
 | If this dies | What breaks |
 | --- | --- |
-| 101 pihole | All `*.puccia.org` name resolution, on the LAN and for the containers that use it as resolver. Services stay reachable by IP. |
-| 121 caddy | Every HTTPS hostname. Upstreams stay reachable by `IP:port`. |
+| 101 pihole | All `*.puccia.org` names: 8 A records + 67 CNAMEs, most of which point at `net.puccia.org` (Caddy). Services stay reachable by IP. |
+| 121 caddy | Every HTTPS hostname — and, through `net.puccia.org`, the *address* of about 60 of them. Upstreams stay reachable by `IP:port`. |
 | 104 pocketid | Logins on every service that uses OIDC. SSH and the Proxmox UI (key/WebAuthn) are unaffected. |
 | 100 lldap | Anything authenticating via LDAP; PocketID itself keeps working |
 | 120 wireguard | Remote access to `10.0.46.0/24` via the main VPN |
@@ -47,7 +47,13 @@ datasets share one external USB disk.
 
 ## Caddy route inventory
 
-The Caddyfile declares roughly 45 hostnames. Two things matter for any migration:
+This is not a proxy configuration with a DNS zone next to it. It is **the**
+service map: the deployed Caddyfile declares **60 hostnames**, while Pi-hole only
+publishes 8 A records and 67 CNAMEs — most of them all pointing at
+`net.puccia.org`, which is Caddy. DNS says "go to Caddy"; Caddy says where the
+service actually is.
+
+Two things matter for any migration:
 
 1. **Upstreams are hardcoded IPs** (`10.0.46.119:2283`, …). Moving a service to a
    different address means editing the proxy, and nothing checks that the two
@@ -69,6 +75,13 @@ The Caddyfile declares roughly 45 hostnames. Two things matter for any migration
 | `calibre.puccia.org` | `.130:8080` | no container 130 |
 | `mealie.puccia.org` | `.132:9925` | no container 132 |
 | `muos.puccia.org` | `100.70.61.50:9090` | a Tailscale device, not a container |
+
+The reverse mismatch exists too: **nine names are published in Pi-hole with no
+route at all** — `beat`, `borg`, `chat`, `docs`, `drop`, `lidarr`, `llama`,
+`musica`, `netflics`. They resolve to Caddy and get a 404. If the migration
+builds the route list from the Caddyfile it will silently drop nine names that
+users may still have in a bookmark; if it builds it from DNS it will invent nine
+routes. `topology.nix` has to be the arbiter, not either file.
 
 ## External services
 
@@ -107,8 +120,9 @@ Paths only, no values:
    OIDC client breaks until it is re-pointed. Migrate them late, or keep their
    addresses identical.
 3. **Caddy is the biggest single migration in the fleet** — not because Caddy is
-   hard, but because it concentrates ~45 upstreams, the TLS policy and the auth
-   assumptions in one place.
+   hard, but because it concentrates 60 upstreams, the TLS policy, the address
+   layer (`net.puccia.org`) and the auth assumptions in one place. It is also the
+   only place where the service map exists in a form a machine can read.
 4. **The public ingress is owned by containers the owner does not use**
    (`reality` on tcp/443, `singbox` on udp/443). That has to be decided before
    anything is deleted, or remote access silently disappears.

@@ -44,24 +44,77 @@ template's `resolv.conf` at creation) or points at the Pi-hole.
 
 ## DNS
 
-- **Pi-hole** (`10.0.46.101`, VMID 101) is the resolver that turns
-  `*.puccia.org` into the private `10.0.46.x` addresses. It is what makes the
-  flat private network usable from a browser.
-- Only three containers set it explicitly as `nameserver`: 105 (`media`),
-  118 (`scrutiny`), 121 (`caddy`). The others rely on whatever `resolv.conf`
-  the template (or Proxmox) wrote at creation, so DNS behaviour across the fleet
-  is *not* uniform.
+Pi-hole (`10.0.46.101`, VMID 101) is the internal authoritative resolver for
+`puccia.org`, and it works in **two layers**.
+
+**1. Eight A records** (`/etc/pihole/custom.list`) — the names that do not go
+through the proxy:
+
+| Name | Address | Points at |
+| --- | --- | --- |
+| `net.puccia.org` | `10.0.46.121` | **Caddy — the ingress for everything else** |
+| `dns.puccia.org` | `10.0.46.101` | Pi-hole itself |
+| `host.puccia.org` | `10.0.46.1` | the Proxmox node |
+| `media.puccia.org` | `10.0.46.105` | media host, reached directly |
+| `loki.puccia.org` | `10.0.46.122` | Loki, reached directly |
+| `desk.puccia.org` | `10.0.46.125` | RustDesk server |
+| `oracle.puccia.org` | `10.0.0.8` | PBS VPS, over the WireGuard link inside Caddy |
+| `rustico.puccia.org` | `10.0.0.5` | remote WireGuard peer |
+
+**2. Sixty-seven CNAME records** (`/etc/dnsmasq.d/05-pihole-custom-cname.conf`),
+almost all of them to `net.puccia.org`. Two are chained:
+`navidrome → music → net` and `pvebackups → pbs → net`.
+
+The resulting flow is:
+
+```
+browser → photos.puccia.org
+        → CNAME net.puccia.org
+        → A 10.0.46.121 (Caddy)
+        → Caddy picks the upstream from the Host header
+        → 10.0.46.119:2283
+```
+
+**DNS does not know where a service runs; Caddy does.** Three consequences:
+
+- Adding a service means adding a CNAME *and* a Caddy route. Moving a service
+  means editing only the Caddyfile — the name never changes. That is why the
+  Caddyfile is the real service map of the lab, not the inventory.
+- Names that bypass Caddy exist on purpose (`media`, `loki`, `host`, `dns`,
+  `desk`) and behave differently in a migration: they point straight at an
+  address.
+- The certificate is a wildcard, so this scheme accepts any name without
+  touching TLS.
+
+Nine names resolve but have **no route** in the deployed Caddyfile — they reach
+Caddy and get a 404: `beat`, `borg`, `chat`, `docs`, `drop`, `lidarr`, `llama`,
+`musica`, `netflics`. One route has no name: `todo.puccia.org`.
+
+Other DNS facts:
+
+- Only three containers set Pi-hole explicitly as `nameserver`: 105 (`media`),
+  118 (`scrutiny`), 121 (`caddy`). The others inherit whatever `resolv.conf`
+  the template wrote at creation, so DNS configuration across the fleet is *not*
+  uniform.
 - Public DNS is Cloudflare. **The public IP is dynamic**; the only automation is
   the DDNS container (`10.0.46.112`) updating a Cloudflare record.
-- No split-horizon or external DNS zone is used beyond that: `puccia.org` names
-  for internal services resolve only through Pi-hole.
+- No split-horizon or external DNS zone beyond that: `puccia.org` names for
+  internal services resolve only through Pi-hole.
 
 ## VPNs
 
 | Overlay | Container | Role |
 | --- | --- | --- |
 | WireGuard | `10.0.46.120`, `51820/udp` | main remote access, full route to `10.0.46.0/24` |
+| WireGuard (second) | `wg0` inside CT 121, `10.0.0.7/32` | link to the PBS VPS (`10.0.0.8`) and the remote peer `10.0.0.5` |
 | Tailscale | `10.0.46.123` | three separate jobs (below) |
+
+`10.0.0.0/24` is a **second private range** that exists only through that
+`wg0` tunnel inside Caddy: the node itself has no interface on it. This is what
+makes `pbs.puccia.org` work — the name CNAMEs to `net.puccia.org` (Caddy), and
+Caddy reaches `oracle.puccia.org` (`10.0.0.8`) over `wg0`. The PBS route
+therefore depends on Pi-hole *and* on a WireGuard tunnel that lives inside the
+proxy container.
 
 Tailscale is used for three distinct things:
 

@@ -13,7 +13,7 @@ A container can be `TF` and `AN`.
 | VMID | Name | State | CPU · RAM | Rootfs | Data mount | IaC | Role | In use |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 100 | lldap | running | 1 · 512M | 4G | — | — | LDAP directory, paired with PocketID | yes |
-| 101 | pihole | running | 2 · 1G | 5G | — | — | DNS + ad blocking for `*.puccia.org` | yes |
+| 101 | pihole | running | 2 · 1G | 5G | — | — | Internal DNS: 8 A records + 67 CNAMEs, most pointing at Caddy | yes |
 | 102 | plantit | running | 4 · 2G | 8G | — | TF | Plant tracking | **no** |
 | 103 | ntfy | running | 1 · 512M | 2G | — | — | Push notifications | yes |
 | 104 | pocketid | running | 2 · 2G | 8G | — | TF+AN | OIDC identity provider | yes |
