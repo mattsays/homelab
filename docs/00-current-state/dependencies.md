@@ -48,7 +48,7 @@ datasets share one external USB disk.
 ## Caddy route inventory
 
 This is not a proxy configuration with a DNS zone next to it. It is **the**
-service map: the deployed Caddyfile declares **60 hostnames**, while Pi-hole only
+service map: the deployed Caddyfile declares **50 hostnames** in 47 site blocks, while Pi-hole only
 publishes 8 A records and 58 CNAMEs — most of them all pointing at
 `net.puccia.org`, which is Caddy. DNS says "go to Caddy"; Caddy says where the
 service actually is.
@@ -60,28 +60,30 @@ Two things matter for any migration:
    agree. This is the drift already visible in the repository: `inventory.yaml`
    says `homepage` is `.102` (it is `plantit`) and `syncthing` is `.105` (it is
    `media`).
-2. **Several routes point at nothing.** They will answer `502` forever and they
-   make the route list look bigger than the real service inventory:
+2. **Two routes still point at nothing**, and only these two:
 
 | Route | Upstream | Reality |
 | --- | --- | --- |
-| `firefox.puccia.org` | `.109:5800` | CT 109 is stopped |
-| `boot.puccia.org`, `netboot.puccia.org` | `.137` | CT 137 is stopped and unbootable |
-| `git.puccia.org` | `.136:3000` | CT 136 runs Xray on 443, nothing on 3000 |
-| `latex.puccia.org` | `.133:80` | CT 133 is Homebox on 3100 |
-| `todo.puccia.org` | `.117:3456` | nothing listening |
-| `parts.puccia.org` | `.117:80` | nothing listening |
-| `finance.puccia.org` | `.128:3000` | no container 128 |
-| `calibre.puccia.org` | `.130:8080` | no container 130 |
-| `mealie.puccia.org` | `.132:9925` | no container 132 |
-| `muos.puccia.org` | `100.70.61.50:9090` | a Tailscale device, not a container |
+| `firefox.puccia.org` | `.109:5800` | CT 109 is stopped — kept on purpose |
+| `muos.puccia.org` | `100.70.61.50:9090` | a Tailscale device, not a container; reachability unknown |
 
-The reverse mismatch used to exist too: nine names were published in Pi-hole with
-no route at all — `beat`, `borg`, `chat`, `docs`, `drop`, `lidarr`, `llama`,
-`musica`, `netflics`. They were removed from DNS on 2026-11-29 (backup on CT 101
-at `/root/05-pihole-custom-cname.conf.bak-20261129`), so the CNAME layer and the
-Caddyfile now differ by exactly one entry: `todo.puccia.org` has a route and no
-name. That asymmetry is the reason `topology.nix` has to be the arbiter when the
+Nine other dead routes (`boot`, `netboot`, `git`, `latex`, `todo`, `parts`,
+`finance`, `calibre`, `mealie`) were removed from the Caddyfile on 2026-11-29
+along with the containers behind two of them.
+
+The reverse mismatch now exists in the other direction: **seven names are
+published in Pi-hole and have no route** — `boot`, `git`, `latex`, `parts`,
+`finance`, `calibre`, `mealie`. Their routes were removed on 2026-11-29 (dead
+upstreams); their CNAMEs were deliberately kept so the names can come back
+without a DNS change. Caddy answers them with an empty `200`, which is easy to
+mistake for "working".
+
+Nine other names (`beat`, `borg`, `chat`, `docs`, `drop`, `lidarr`, `llama`,
+`musica`, `netflics`) were removed from DNS the same day because they had no
+route and no plan.
+
+Either way, the CNAME layer and the Caddyfile are two lists that have to agree,
+and nothing enforces it. That is why `topology.nix` has to be the arbiter when the
 route list is generated — neither file alone is complete.
 
 ## External services
@@ -121,7 +123,7 @@ Paths only, no values:
    OIDC client breaks until it is re-pointed. Migrate them late, or keep their
    addresses identical.
 3. **Caddy is the biggest single migration in the fleet** — not because Caddy is
-   hard, but because it concentrates 60 upstreams, the TLS policy, the address
+   hard, but because it concentrates 50 hostnames, the TLS policy, the address
    layer (`net.puccia.org`) and the auth assumptions in one place. It is also the
    only place where the service map exists in a form a machine can read.
 4. **The public ingress is owned by containers the owner does not use**

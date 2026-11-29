@@ -25,7 +25,7 @@ experiment, not a plan.
 
 ## CPU and thermal
 
-- 4 physical cores, no SMT. This is the ceiling for everything: 37 containers,
+- 4 physical cores, no SMT. This is the ceiling for everything: 36 containers,
   all builds, all I/O processing.
 - Temperatures at idle ~60-61 °C on `TCPU` / `x86_pkg_temp`, 27 °C ambient
   sensor. mini-PC cooling is marginal: sustained compilation will sit in the
@@ -99,7 +99,7 @@ Implications worth recording now:
 
 ## Implications for the NixOS migration
 
-1. **Every build will compete with 37 running services for 4 cores and 16 GB.**
+1. **Every build will compete with 35 running services for 4 cores and 16 GB.**
    This node cannot be the build host; it can host the targets.
 2. The 16 GB RAM with ~86 GB of committed container memory (5.7× overcommit) is
    already an overcommit bet. Adding a builder container here would make OOM

@@ -5,12 +5,27 @@ is the reference used to prove that a migration moved everything it was supposed
 to move, and to answer "what was there before?" after a container is rebuilt.
 
 - **Measured:** 2026-11-29
-- **Host:** Proxmox VE 9.0.3, single node `puccia`, 37 LXC containers
+- **Host:** Proxmox VE 9.0.3, single node `puccia`, 36 LXC containers
+  (38 before the cleanup)
 - **Repository state:** tag `pre-nixos-2026-11`, branch `nixos`
 - **Method:** read-only SSH to the node (`dmidecode`, `lspci`, `lsblk`, `lvs`,
   `pct config`, `pct exec … df`, `iptables -S`, `smartctl`), repository
   inspection, and an interview with the owner for everything software cannot
   observe.
+
+## Changes applied on the same day
+
+The baseline was taken and then partially cleaned up on 2026-11-29. The
+documents describe the state **after** these operations, unless stated otherwise:
+
+| Change | Effect |
+| --- | --- |
+| Two orphan thin volumes removed (`vm-105-disk-2`, `vm-105-disk-1`) | ~35 GB |
+| CT 115 `scrapy` and CT 137 `netboot` destroyed (unbootable: dead `big_data` storage) | ~1.7 GB |
+| Dead `unused0` storage references removed from CT 119 and CT 124 | — |
+| `pct fstrim` on every container | ~110 GB returned to the thin pool |
+| Nine routeless CNAMEs removed from Pi-hole | names now NXDOMAIN |
+| Nine dead routes removed from Caddy (all but `firefox`) | 47 site blocks left |
 
 ## Conventions
 
@@ -28,7 +43,7 @@ to move, and to answer "what was there before?" after a container is rebuilt.
 | [hardware.md](hardware.md) | machine, CPU, RAM, disks and their health, UPS, planned expansion |
 | [network.md](network.md) | bridges, IP plan, DNS, public ingress, VPN overlays |
 | [proxmox.md](proxmox.md) | storage layout and thin-pool accounting, backups, templates, risks |
-| [services.md](services.md) | all 37 containers: state, resources, data mounts, IaC coverage, usage |
+| [services.md](services.md) | all 36 containers: state, resources, data mounts, IaC coverage, usage |
 | [dependencies.md](dependencies.md) | auth, TLS, internal dependency graph, external services, secrets locations |
 
 ## What is deliberately absent

@@ -34,7 +34,7 @@ public HTTP endpoint.
 ## Addressing convention
 
 `10.0.46.<vmid>` for every container, without exception: VMID 100 → `.100`,
-VMID 142 → `.142`. Verified across all 37 containers. The convention is also
+VMID 142 → `.142`. Verified across all 36 containers. The convention is also
 what makes the `<vmid>`-as-octet plan safe, and it is the single reason the
 inventory must keep VMIDs stable.
 
@@ -86,12 +86,21 @@ browser → photos.puccia.org
 - The certificate is a wildcard, so this scheme accepts any name without
   touching TLS.
 
-Nine names used to resolve with **no route** in the deployed Caddyfile — they
-reached Caddy and got a 404: `beat`, `borg`, `chat`, `docs`, `drop`, `lidarr`,
-`llama`, `musica`, `netflics`. They were **removed from Pi-hole on 2026-11-29**
-and now answer NXDOMAIN (previous file kept at
-`/root/05-pihole-custom-cname.conf.bak-20261129` inside CT 101). One route still
-has no name: `todo.puccia.org`.
+Two cleanups on 2026-11-29 changed the shape of this layer:
+
+- **Nine names were removed from Pi-hole** because they had no route at all:
+  `beat`, `borg`, `chat`, `docs`, `drop`, `lidarr`, `llama`, `musica`,
+  `netflics`. They now answer NXDOMAIN (previous file kept at
+  `/root/05-pihole-custom-cname.conf.bak-20261129` inside CT 101). The CNAME
+  layer went from 67 to 58 entries.
+- **Nine dead routes were removed from Caddy** (`boot`, `netboot`, `git`,
+  `latex`, `todo`, `parts`, `finance`, `calibre`, `mealie`), leaving 47 site
+  blocks / 50 hostnames. `firefox` was kept on purpose.
+
+The consequence is that **seven published names now reach Caddy and match
+nothing**: `boot`, `git`, `latex`, `parts`, `finance`, `calibre`, `mealie`. Caddy
+answers an empty `200`, which is less obvious than a 404 — their CNAMEs are still
+in Pi-hole and can be removed or re-pointed whenever the service comes back.
 
 Other DNS facts:
 
