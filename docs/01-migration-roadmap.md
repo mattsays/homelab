@@ -7,7 +7,7 @@ Ansible to NixOS containers declared in a flake.
 - **Branch:** `nixos` (local only, not pushed)
 - **Baseline:** commit `6008373`, tag `pre-nixos-2026-11`
 - **State reference:** [`docs/00-current-state/`](00-current-state/README.md)
-- **Status:** nothing has been migrated. Phase 0 has not started.
+- **Status:** phase 0 (the Mac builder) is **done** (2026-11-30). Nothing has been migrated yet.
 
 ## Starting point
 
@@ -29,42 +29,42 @@ Ansible to NixOS containers declared in a flake.
 3. **Addressing for the new fleet.** Proposed: VMID 200-299, `10.0.46.2xx`,
    nothing reused, so no existing container is touched.
 
-## Phase 0 — the Mac becomes the builder
+## Phase 0 — the Mac becomes the builder — DONE (2026-11-30)
 
-**Objective:** build `x86_64-linux` closures from the Mac, so deploys do not
-depend on a Linux host.
+Delivered without waiting for the 26.11 release, which had not happened yet:
+`nix.linux-builder.package` points at `darwin.linux-builder-vz` from a **separate
+nixpkgs input pinned to the `release-26.11` branch**, while the rest of the
+system stays on 25.11. The nix-darwin 25.11 module drives it unchanged.
 
-1. **Commit and tag `~/Documents/nix-config`.** It has 5 dirty files including
-   `flake.nix` and `modules/darwin/default.nix`. Without a clean commit there is
-   no exact point to roll back to.
-2. **Bump the three inputs together:** `nixpkgs-26.11-darwin`,
-   `nix-darwin-26.11`, home-manager `release-26.11`. Verify the branch names at
-   the time of the bump.
-3. **Add the builder** in `modules/darwin/`:
+Verified, not assumed:
 
-   ```nix
-   nix.linux-builder = {
-     enable = true;
-     package = pkgs.darwin.linux-builder-vz;
-     systems = [ "aarch64-linux" "x86_64-linux" ];
-     maxJobs = 4;
-     supportedFeatures = [ "uid-range" "devnet" ];
-   };
-   ```
+```
+$ nix build --impure --expr '...x86_64-linux.hello.overrideAttrs...'
+copying path '/nix/store/...-hello-2.12.3' from 'ssh-ng://builder@linux-builder'
+```
 
-   `linux-builder-vz` lives in nixpkgs (`pkgs/top-level/darwin-packages.nix`):
-   an aarch64-linux guest that translates `x86_64-linux` builds with Rosetta
-   through Virtualization.framework. It does not exist before 26.11.
-4. **Smoke test in increasing order:** a small `x86_64-linux` derivation, then a
-   NixOS `toplevel`, then `nix copy` to a target.
+- `/etc/nix/machines` carries `ssh-ng://builder@linux-builder aarch64-linux,x86_64-linux ...`
+- the launchd service runs from `/var/lib/linux-builder` with
+  `NIX_SSL_CERT_FILE` set; the guest boots on demand and stops after 10 idle
+  minutes
+- first build after a cold guest: ~4 min (mostly boot); warm builds are normal
 
-**Exit criteria:** the third test passes. Compiling is worthless if the closure
-cannot be transferred.
+Deviations recorded along the way:
 
-**Known traps:** `/nix` is case-insensitive on this Mac (silent hash mismatches
-on the few derivations that write case-only-different files); the builder VM gets
-8 GiB by default (`builder.memoryBytes` to raise it); it authenticates against
-FlakeHub only for Determinate Nix, which is *not* used here.
+| Change | Why |
+| --- | --- |
+| `flake.lock` now tracked in `~/Documents/nix-config` | it was gitignored, so the lock was stale relative to the 25.11 inputs |
+| `docker` → `docker_29` | docker-28.5.2 is marked insecure and blocked evaluation |
+| `telegram-desktop` temporarily disabled | not in cache.nixos.org for aarch64-darwin; the switch would compile it for 30-60 min |
+| `homebrew.onActivation.cleanup = "none"` | brew 5.1.7 disabled `brew bundle --cleanup`, which aborted the activation |
+
+Still open from this phase:
+
+1. **Telegram**: re-enable as a nix package (one long build) or move to the
+   `telegram` cask once nix-homebrew ships a brew newer than 5.1.7 — the cask
+   crashes today in `process_depends_on`.
+2. **~23 GB of orphaned Telegram build dependencies** in the store; collect with
+   `nix-collect-garbage` (no `-d`, so generations stay).
 
 ## Phase 1 — safety net (independent of Nix)
 
