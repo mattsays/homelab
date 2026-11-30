@@ -30,7 +30,7 @@ nix build --print-out-paths .#nixosConfigurations.base.config.system.build.tarba
 
 # 2. copy it to the node
 scp -i ~/.ssh/puccia.key \
-  "$(nix build --print-out-paths .#nixosConfigurations.base.config.system.build.tarball)"/*.tar.xz \
+  "$(nix build --print-out-paths .#nixosConfigurations.base.config.system.build.tarball)"/tarball/*.tar.xz \
   root@10.0.46.1:/var/lib/vz/template/cache/
 
 # 3. create the container from it
