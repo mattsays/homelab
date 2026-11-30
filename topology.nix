@@ -10,7 +10,7 @@
       ip = "10.0.46.200";
       cores = 1;
       memory = 512; # MiB
-      diskSize = "4G";
+      diskSize = "8G";
       domain = "spools.puccia.org";
     };
   };
