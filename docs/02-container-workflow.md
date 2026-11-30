@@ -41,7 +41,7 @@ ssh -i ~/.ssh/puccia.key root@10.0.46.1 '
     --rootfs local-lvm:4 \
     --net0 name=eth0,bridge=vmbr1,ip=10.0.46.200/24,gw=10.0.46.1 \
     --nameserver 10.0.46.101 --features nesting=1 --unprivileged 1 \
-    --ostype unmanaged --onboot 1 --start 1
+    --ostype nixos --onboot 1 --start 1
 '
 
 # 4. deploy the service
@@ -55,3 +55,22 @@ nix run github:serokell/deploy-rs -- .#spoolman
   `hosts/`. Rebuilding it means repeating the four steps above.
 - Proxmox owns the address, the hostname and `/etc/resolv.conf`;
   `proxmoxLXC.manageNetwork = false` makes NixOS accept them instead of fighting.
+
+## Gotchas found the hard way
+
+**`--ostype nixos`, never `unmanaged`.** Proxmox 9 ships
+`/usr/share/perl5/PVE/LXC/Setup/NixOS.pm`: with `ostype nixos` it writes the
+systemd-networkd configuration into the container. With `ostype unmanaged` it
+writes nothing, `eth0` stays down with no address, and the container is
+unreachable — while `pct exec` still works, which makes it look like an SSH
+problem.
+
+**Module defaults bind to localhost.** `services.spoolman` defaults to
+`listen = "127.0.0.1"`. The service looks healthy from inside and is unreachable
+from outside. Every service module has to be checked for a `listen`/`host`
+option.
+
+**Socket-activated sshd.** With `services.openssh.startWhenNeeded` at its
+default, NixOS enables `sshd.socket` and no `sshd.service`. `systemctl status
+sshd` therefore says "could not be found" while SSH works fine — do not read
+that as a broken image.
