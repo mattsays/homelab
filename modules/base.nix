@@ -1,0 +1,47 @@
+# Configuration shared by every NixOS container.
+{ pkgs, modulesPath, ... }:
+{
+  # The Proxmox LXC profile is opt-in in nixpkgs: it is not in module-list.
+  imports = [ (modulesPath + "/virtualisation/proxmox-lxc.nix") ];
+
+  # Proxmox owns the network, the hostname and /etc/resolv.conf; NixOS picks
+  # them up through systemd-networkd instead of fighting over them.
+  proxmoxLXC = {
+    enable = true;
+    manageNetwork = false;
+    manageHostName = false;
+  };
+
+  system.stateVersion = "26.05";
+
+  # deploy-rs needs root over SSH; there is no password on these containers.
+  services.openssh = {
+    enable = true;
+    settings = {
+      PermitRootLogin = "yes";
+      PasswordAuthentication = false;
+    };
+  };
+  users.users.root.openssh.authorizedKeys.keys = [
+    "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQC/uyp36101BIQ/v/SRFLmMeba1fd54KqNC7SiGqJTq04v5XWeOmhTJ5rkLdqbrinbObiaAaeXQoc5n8s0IeSnem018hT/rVyibU6HzzD50hthCbsUM2UrFxd4oG69pzR/oYANY/y4WrfK2Zsri2/KYjSEl6ydXBkFoe/kmhCxFG0eI/Jvgpt9RuFzUj2s0bmCNW9FVJrwgGhgU0HgbfgbiqoNey1YTzCcIWTXowWc4mB5kyOC01fooTe68wE/B82vMR8meUZ17pnK684GzcWvZztmbqIDO/SiXXgLUL7fBKCX632tGEnqCLc5/eKwZ/gFRDLHgnYQiKME/bNYtQm0SMUUy6jdnNE4MwqT/T0ifOHAs7jn1bXZn7tO+vClk/PT5fY5ww9K6qbiUgIH1GZqJkXvB1Nw6sCNJ9tM2eCWI1SetoQihvzuMunaKMRyB27amjvvje5yx6tgW0T+iHS/QbRNVYsOUYyQX/zBx8iROqepa1nnvBJ3ObMHV03VepcT++KVCGReJrMxmRjX3g9NFSlI8K5pe0b57qgld9a5RNmAFey5A/lQsE+xv/oO3R4tPQL3yTc64uG1dtmiYucmQxd6TMxu9o9UCXjcjrbsKIuIatxvcnn0K78+Fp9kwI/3c4WkoN6P+v0xtvjPN0+eeuLa/CfSKuZenp2M9LQreQw== Puccia default keys"
+  ];
+
+  networking.firewall.enable = true;
+
+  time.timeZone = "Europe/Rome";
+  i18n.defaultLocale = "en_US.UTF-8";
+
+  nix.settings = {
+    experimental-features = [
+      "nix-command"
+      "flakes"
+    ];
+    # The containers are disposable: keep the store small.
+    auto-optimise-store = true;
+  };
+
+  environment.systemPackages = with pkgs; [
+    curl
+    htop
+  ];
+}

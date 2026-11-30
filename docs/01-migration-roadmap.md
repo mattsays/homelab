@@ -7,7 +7,7 @@ Ansible to NixOS containers declared in a flake.
 - **Branch:** `nixos` (local only, not pushed)
 - **Baseline:** commit `6008373`, tag `pre-nixos-2026-11`
 - **State reference:** [`docs/00-current-state/`](00-current-state/README.md)
-- **Status:** phase 0 (the Mac builder) is **done** (2026-11-30). Nothing has been migrated yet.
+- **Status:** phase 0 (the Mac builder) **done**; phase 2 (first container) in progress. Nothing migrated yet.
 
 ## Starting point
 
@@ -63,8 +63,6 @@ Still open from this phase:
 1. **Telegram**: re-enable as a nix package (one long build) or move to the
    `telegram` cask once nix-homebrew ships a brew newer than 5.1.7 — the cask
    crashes today in `process_depends_on`.
-2. **~23 GB of orphaned Telegram build dependencies** in the store; collect with
-   `nix-collect-garbage` (no `-d`, so generations stay).
 
 ## Phase 1 — safety net (independent of Nix)
 
@@ -83,31 +81,42 @@ can be recovered.
 
 ## Phase 2 — the first NixOS container
 
-1. Build the `proxmoxLXC` image with 26.11 (`nixos-rebuild build-image`), upload
-   it to `/var/lib/vz/template/cache/`, mark it as a template.
-2. Clone **VMID 200 / `10.0.46.200`** — no service inside, just the system.
-3. Verify: boot, SSH with `puccia.key`, systemd health, `features: nesting=1`,
-   and that Proxmox does not overwrite `/etc/resolv.conf` in a way that breaks
-   the system.
-4. **Drill the whole loop:** `pct snapshot` → `deploy-rs` applies a config → a
-   second deploy reports "nothing to do" → a deliberately broken config must be
-   reverted automatically.
+The image is a **bootstrap artifact, not a per-service build**: one base image,
+cloned for every container, with the service arriving through a deploy. The
+per-service image was the original plan and was dropped on 2026-11-30 — the
+tarball is ~1.5 GB of xz and every service shares 99% of it, so twenty services
+would mean twenty compressions of the same bytes.
+
+1. Build `nixosConfigurations.base` (`system.build.tarball`): NixOS 26.05, sshd,
+   the deploy key, no service.
+2. Upload it to `/var/lib/vz/template/cache/`.
+3. `pct create 200` from that tarball: VMID 200 / `10.0.46.200`, 1 core,
+   512 MiB, 4 GB rootfs, `features: nesting=1`, unprivileged.
+4. Verify: boot, SSH with `puccia.key`, `10.0.46.200` on `eth0`, hostname taken
+   from Proxmox.
+5. **Drill the loop:** `pct snapshot` → deploy-rs applies `spoolman` → a second
+   deploy reports "nothing to do" → a deliberately broken config is reverted.
 
 **Exit criteria:** two consecutive no-op deploys and one induced failure that
 recovers on its own. This — not "the service runs" — is the gate.
 
-## Phase 3 — repository skeleton
+## Phase 3 — repository skeleton — mostly done (2026-11-30)
+
+Already in the tree:
 
 ```
-flake.nix                  # devShells + nixosConfigurations + deploy
-flake.lock                 # committed (it was gitignored until 2026-11-29)
-topology.nix               # single source: vmid, ip, cores, ram, disks, domain
-hosts/<svc>/default.nix    # thin service config
-modules/{base,container,secrets,logging}.nix
-deploy.nix                 # generated from topology
-scripts/deploy.sh          # snapshot -> deploy -> health check -> rollback
-checks/                    # fmt, statix, deadnix, topology consistency
+flake.nix                  # nixosConfigurations from topology + base image + deploy
+flake.lock                 # committed
+topology.nix               # vmid, ip, cores, memory, disk, domain per host
+hosts/<svc>/default.nix    # thin service config (spoolman is the first)
+modules/base.nix           # proxmoxLXC profile, ssh, firewall, nix settings
+deploy.nix                 # deploy-rs nodes generated from topology
 ```
+
+Still missing: `scripts/deploy.sh` (snapshot + health check + rollback),
+`checks/` (fmt, statix, deadnix, topology consistency),
+`modules/{secrets,logging}.nix`, and the generation of the OpenTofu tfvars from
+`topology.nix`.
 
 **Exit criteria:** `nix flake check` is green, `tofu plan` on the generated
 tfvars has no diff, and one host is described entirely inside `topology.nix`.
