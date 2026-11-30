@@ -40,6 +40,16 @@
     auto-optimise-store = true;
   };
 
+  # Every deploy adds a generation and deploy-rs does not clean up. In a 4-6 GB
+  # container two closures are already most of the disk, so the GC is not
+  # optional. Rollback still exists: pct snapshot + the previous generation
+  # until it ages out.
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 7d";
+  };
+
   environment.systemPackages = with pkgs; [
     curl
     htop
