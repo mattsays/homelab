@@ -73,6 +73,90 @@
         };
       });
 
+      # One command to reconcile Proxmox and push the NixOS configuration.
+      #
+      #   nix run .#deploy-all                 # everything
+      #   nix run .#deploy -- spoolman         # one service
+      #   nix run .#infra-apply                # only the containers
+      apps = forAllSystems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          json = self.packages.${system}.infra;
+          deployPkg = deploy-rs.packages.${system}.default;
+
+          # Both apps need the token; it comes from the environment, or from the
+          # legacy secrets file when running on the workstation.
+          preamble = ''
+            root="$PWD"
+            if [ ! -d "$root/tofu" ]; then
+              echo "run this from the repository root" >&2
+              exit 1
+            fi
+            cd "$root/tofu"
+            ln -sfn "${json}" config.tf.json
+            if [ -z "''${TF_VAR_proxmox_token:-}" ] && [ -f "$root/terraform/secrets.tfvars" ]; then
+              eval "$(grep -E '^token_(id|secret)' "$root/terraform/secrets.tfvars" \
+                | sed -E 's/^token_id *= *"?([^"]*)"?/TID=\1/; s/^token_secret *= *"?([^"]*)"?/TSEC=\1/')"
+              export TF_VAR_proxmox_token="$TID=$TSEC"
+            fi
+            if [ -z "''${TF_VAR_proxmox_token:-}" ]; then
+              echo "set TF_VAR_proxmox_token=user@realm!tokenid=secret" >&2
+              exit 1
+            fi
+          '';
+
+          infraApply = pkgs.writeShellApplication {
+            name = "infra-apply";
+            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused ];
+            text = ''
+              ${preamble}
+              tofu init -input=false
+              tofu plan -input=false
+              tofu apply -input=false
+            '';
+          };
+
+          mkDeploy = name: pkgs.writeShellApplication {
+            inherit name;
+            runtimeInputs = [ deployPkg pkgs.git ];
+            text = ''
+              root="$PWD"
+              [ -d "$root/tofu" ] || { echo "run this from the repository root" >&2; exit 1; }
+              exec ${deployPkg}/bin/deploy "$root#''${1:-}"
+            '';
+          };
+        in
+        {
+          infra-apply = {
+            type = "app";
+            program = "${infraApply}/bin/infra-apply";
+          };
+          deploy = {
+            type = "app";
+            program = "${mkDeploy "deploy"}/bin/deploy";
+          };
+          deploy-all = {
+            type = "app";
+            program = "${
+              pkgs.writeShellApplication {
+                name = "deploy-all";
+                runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused deployPkg pkgs.git ];
+                text = ''
+                  ${preamble}
+                  tofu init -input=false
+                  tofu plan -input=false
+                  tofu apply -input=false
+                  cd "$root"
+                  exec ${deployPkg}/bin/deploy "$root#"
+                '';
+              }
+            }/bin/deploy-all";
+          };
+          default = self.apps.${system}.deploy-all;
+        }
+      );
+
       devShells = forAllSystems (system: {
         default = nixpkgs.legacyPackages.${system}.mkShell {
           packages = with nixpkgs.legacyPackages.${system}; [

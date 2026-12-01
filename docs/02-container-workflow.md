@@ -24,27 +24,20 @@ Adding a service therefore touches two files and never a container by hand.
 
 ## Creating a container
 
-The resource is generated: `infra/default.nix` imports `topology.nix` and
-terranix turns it into `config.tf.json`. There is no HCL to edit.
+Everything is one flake now: `topology.nix` → terranix → `config.tf.json` →
+OpenTofu, and `deploy-rs` for the software. Two entry points:
 
 ```bash
-# 1. add the host to topology.nix, then regenerate the JSON
-ln -sfn "$(nix build --print-out-paths .#infra)" tofu/config.tf.json
-
-# 2. the API token, composed from the legacy secrets file
-eval "$(grep -E '^token_(id|secret)' terraform/secrets.tfvars \
-  | sed -E 's/^token_id *= *"?([^"]*)"?/TID=\1/; s/^token_secret *= *"?([^"]*)"?/TSEC=\1/')"
-export TF_VAR_proxmox_token="$TID=$TSEC"
-
-# 3. look, then apply
-tofu -chdir=tofu plan
-tofu -chdir=tofu apply
-
-# 4. deploy the service
-nix run github:serokell/deploy-rs -- .#<svc>
+nix run .#deploy-all              # reconcile Proxmox, then deploy everything
+nix run .#deploy -- spoolman      # one service
+nix run .#infra-apply             # only the containers, no deploy
 ```
 
-The base image still has to be built and uploaded when it changes:
+`infra-apply` **shows the plan and asks before applying**; it is not
+`--auto-approve`. The token comes from `TF_VAR_proxmox_token`, or from
+`terraform/secrets.tfvars` when run on the workstation.
+
+The base image is the only manual step, and only when it changes:
 
 ```bash
 nix build --print-out-paths .#nixosConfigurations.base.config.system.build.tarball
@@ -52,19 +45,6 @@ scp -i ~/.ssh/puccia.key \
   "$(nix build --print-out-paths .#nixosConfigurations.base.config.system.build.tarball)"/tarball/*.tar.xz \
   root@10.0.46.1:/var/lib/vz/template/cache/
 ```
-
-## Safety model
-
-- **`lifecycle = "ephemeral"`** (the default for new services): may be
-  recreated. `"persistent"` sets `prevent_destroy` in the generated resource, so
-  a plan that would destroy or replace it fails before touching anything.
-- **The template is ignored after creation** (`ignore_changes`), because Proxmox
-  does not record which image a container came from; moving the base image
-  forward must not recreate containers.
-- **In-place changes** (`cores`, `memory`) are applied by the provider; the
-  container is restarted, the data is untouched.
-- **Drift is whatever `plan` says it is.** Editing a container by hand shows up
-  on the next plan; the fix is to change `topology.nix`.
 
 ## Gotchas found the hard way
 
