@@ -22,6 +22,23 @@ Token in `/var/lib/secrets/cloudflare-ddns.env` (not in the store); record
 `ddns.puccia.org` is DNS-only, IPv6 disabled because the uplink has none.
 Verified: detected the public IPv4 and reported the record up to date.
 
+## Incident, 2026-12-01
+
+Adding `startupOrder` to caddy was written as `{ ... } // lib.optionalAttrs (host ? startupOrder) { startup; lifecycle; }`,
+which silently moved `lifecycle` under that condition: only caddy kept
+`prevent_destroy` and `ignore_changes`, and the two hosts without a startup
+order lost both. The next plan saw `template_file_id` on spoolman, decided it
+forced a replacement, and recreated CT 200. Spoolman's database was empty, so
+nothing was lost, but the guard that existed precisely to prevent this was off.
+
+Two lessons, both now in the code:
+
+- `lifecycle` is merged unconditionally, after the optional attributes, so it
+  cannot be lost by a condition.
+- `deploy.nodes.*.sshOpts` uses `StrictHostKeyChecking=accept-new`: a recreated
+  container has a new host key, and strict checking turned a legitimate deploy
+  into a failure.
+
 ## Secrets provisioned by hand
 
 These files are intentionally not in the repository. Recreating a container

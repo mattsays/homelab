@@ -20,6 +20,14 @@
 
   nodes = lib.mapAttrs (name: host: {
     hostname = host.ip;
+
+    # A rebuilt container comes with a new SSH host key. Strict checking would
+    # refuse to deploy to it forever; accept-new trusts the first key and keeps
+    # guarding against changes afterwards.
+    sshOpts = [
+      "-o"
+      "StrictHostKeyChecking=accept-new"
+    ];
     profiles.system = {
       user = "root";
       path = deploy-rs.lib.x86_64-linux.activate.nixos self.nixosConfigurations.${name};

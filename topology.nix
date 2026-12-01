@@ -18,6 +18,8 @@
       domain = "net.puccia.org";
       # holds the ACME account and the certificates
       lifecycle = "persistent";
+      # Start first: everything else is reached through the proxy.
+      startupOrder = 0;
     };
 
     ddns = {

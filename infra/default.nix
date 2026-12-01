@@ -19,7 +19,7 @@ let
         memory = [
           {
             dedicated = host.memory;
-            # Matches what pct create sets; without it the plan would drop swap to 0.
+            # Matches what pct create sets; without it the plan drops swap to 0.
             swap = host.memory;
           }
         ];
@@ -74,17 +74,25 @@ let
 
         start_on_boot = true;
         started = true;
-
+      }
+      // lib.optionalAttrs (host ? startupOrder) {
+        # Boot ordering, relative to the other containers that declare one.
+        startup = [
+          {
+            order = toString host.startupOrder;
+          }
+        ];
+      }
+      // {
+        # Always present, whatever else the host declares: this is the guard
+        # that stops a plan from recreating a container that holds state.
         lifecycle = [
           {
-            # A container marked persistent must never be destroyed or
-            # replaced, and Tofu stops at plan time if that is what it would
-            # take.
             prevent_destroy = host.lifecycle == "persistent";
 
-            # Proxmox does not record which image a container came from, so
-            # an imported container always looks like it needs replacing.
-            # The template matters only at creation time.
+            # Proxmox does not record which image a container came from, so an
+            # imported container always looks like it needs replacing. The
+            # template matters only at creation time.
             ignore_changes = [ "operating_system[0].template_file_id" ];
           }
         ];
