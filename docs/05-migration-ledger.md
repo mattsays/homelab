@@ -8,6 +8,7 @@ Which service runs where, and what it replaced. The baseline of everything is in
 | spoolman | CT 200 / `10.0.46.200` | CT 134 `spoolman` | migrated, old still running |
 | caddy | CT 201 / `10.0.46.201` | CT 121 `caddy` | deployed, **DNS not switched yet** |
 | ddns | CT 202 / `10.0.46.202` | CT 112 `ddns` | **migrated**, old stopped |
+| beszel | CT 203 / `10.0.46.203` | CT 107 `grafana` + CT 108 `influxdb` | hub deployed, agents waiting for the token |
 
 ## Notes per service
 
@@ -39,6 +40,12 @@ Two lessons, both now in the code:
   container has a new host key, and strict checking turned a legitimate deploy
   into a failure.
 
+**beszel** — hub at `http://10.0.46.203:8090` (the name does not resolve yet: the
+CNAME goes through `net.puccia.org`, which still points at the old caddy). Every
+host runs the agent, configured to connect outbound with a universal token; the
+unit is skipped by `ConditionPathExists` until
+`/var/lib/secrets/beszel-agent.env` exists.
+
 ## Secrets provisioned by hand
 
 These files are intentionally not in the repository. Recreating a container
@@ -48,3 +55,4 @@ means recreating them:
 | --- | --- | --- |
 | `/var/lib/secrets/cloudflare-ddns.env` | CT 202 | `CLOUDFLARE_API_TOKEN=...` |
 | `/var/lib/acme/cloudflare.env` | CT 201 | `CLOUDFLARE_DNS_API_TOKEN=...` (still missing) |
+| `/var/lib/secrets/beszel-agent.env` | CT 200-203 | `TOKEN=...` (universal token from the hub) |
