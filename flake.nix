@@ -131,13 +131,16 @@
           infra-apply = {
             type = "app";
             program = "${infraApply}/bin/infra-apply";
+            meta.description = "Reconcile the Proxmox containers from topology.nix";
           };
           deploy = {
             type = "app";
             program = "${mkDeploy "deploy"}/bin/deploy";
+            meta.description = "Deploy one service (nix run .#deploy -- <name>) or all";
           };
           deploy-all = {
             type = "app";
+            meta.description = "Reconcile Proxmox, then deploy every service";
             program = "${
               pkgs.writeShellApplication {
                 name = "deploy-all";
