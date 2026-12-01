@@ -24,37 +24,47 @@ Adding a service therefore touches two files and never a container by hand.
 
 ## Creating a container
 
-```bash
-# 1. build the base image (uses the x86_64 builder on the Mac)
-nix build --print-out-paths .#nixosConfigurations.base.config.system.build.tarball
+The resource is generated: `infra/default.nix` imports `topology.nix` and
+terranix turns it into `config.tf.json`. There is no HCL to edit.
 
-# 2. copy it to the node
+```bash
+# 1. add the host to topology.nix, then regenerate the JSON
+ln -sfn "$(nix build --print-out-paths .#infra)" tofu/config.tf.json
+
+# 2. the API token, composed from the legacy secrets file
+eval "$(grep -E '^token_(id|secret)' terraform/secrets.tfvars \
+  | sed -E 's/^token_id *= *"?([^"]*)"?/TID=\1/; s/^token_secret *= *"?([^"]*)"?/TSEC=\1/')"
+export TF_VAR_proxmox_token="$TID=$TSEC"
+
+# 3. look, then apply
+tofu -chdir=tofu plan
+tofu -chdir=tofu apply
+
+# 4. deploy the service
+nix run github:serokell/deploy-rs -- .#<svc>
+```
+
+The base image still has to be built and uploaded when it changes:
+
+```bash
+nix build --print-out-paths .#nixosConfigurations.base.config.system.build.tarball
 scp -i ~/.ssh/puccia.key \
   "$(nix build --print-out-paths .#nixosConfigurations.base.config.system.build.tarball)"/tarball/*.tar.xz \
   root@10.0.46.1:/var/lib/vz/template/cache/
-
-# 3. create the container from it
-ssh -i ~/.ssh/puccia.key root@10.0.46.1 '
-  TAR=$(ls -t /var/lib/vz/template/cache/nixos-image-lxc-proxmox-*.tar.xz | head -1)
-  pct create 200 "local:vztmpl/$(basename $TAR)" \
-    --hostname spoolman --cores 1 --memory 512 --swap 512 \
-    --rootfs local-lvm:4 \
-    --net0 name=eth0,bridge=vmbr1,ip=10.0.46.200/24,gw=10.0.46.1 \
-    --nameserver 10.0.46.101 --features nesting=1 --unprivileged 1 \
-    --ostype nixos --onboot 1 --start 1
-'
-
-# 4. deploy the service
-nix run github:serokell/deploy-rs -- .#spoolman
 ```
 
-## Rules
+## Safety model
 
-- The base image contains **no secrets**: only the public key.
-- A container is disposable: everything it needs is in `topology.nix` and
-  `hosts/`. Rebuilding it means repeating the four steps above.
-- Proxmox owns the address, the hostname and `/etc/resolv.conf`;
-  `proxmoxLXC.manageNetwork = false` makes NixOS accept them instead of fighting.
+- **`lifecycle = "ephemeral"`** (the default for new services): may be
+  recreated. `"persistent"` sets `prevent_destroy` in the generated resource, so
+  a plan that would destroy or replace it fails before touching anything.
+- **The template is ignored after creation** (`ignore_changes`), because Proxmox
+  does not record which image a container came from; moving the base image
+  forward must not recreate containers.
+- **In-place changes** (`cores`, `memory`) are applied by the provider; the
+  container is restarted, the data is untouched.
+- **Drift is whatever `plan` says it is.** Editing a container by hand shows up
+  on the next plan; the fix is to change `topology.nix`.
 
 ## Gotchas found the hard way
 
