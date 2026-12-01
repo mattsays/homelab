@@ -9,6 +9,17 @@
   template = "local:vztmpl/nixos-image-lxc-proxmox-26.05.20261129.9aa1957-x86_64-linux.tar.xz";
 
   hosts = {
+    caddy = {
+      vmid = 201;
+      ip = "10.0.46.201";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "net.puccia.org";
+      # holds the ACME account and the certificates
+      lifecycle = "persistent";
+    };
+
     spoolman = {
       vmid = 200;
       ip = "10.0.46.200";

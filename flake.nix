@@ -113,7 +113,13 @@
             # "No changes" and returns without asking for confirmation.
             tofu init -input=false -no-color
             tofu plan -input=false -no-color
-            tofu apply -input=false -no-color
+            # Interactive by default: apply asks before touching anything.
+            # HOMELAB_YES=1 skips the question, for unattended runs.
+            if [ "''${HOMELAB_YES:-}" = "1" ]; then
+              tofu apply -input=false -no-color -auto-approve
+            else
+              tofu apply -input=false -no-color
+            fi
           '';
 
           infraApply = pkgs.writeShellApplication {
@@ -126,10 +132,35 @@
           # argument deploy-rs takes every node in the flake.
           orchestrate = name: pkgs.writeShellApplication {
             inherit name;
-            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused deployPkg pkgs.git ];
+            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused deployPkg pkgs.git pkgs.nix ];
             text = ''
               ${preamble}
               cd "$root"
+
+              # A container created by the apply above is still booting when
+              # deploy-rs connects. Wait for sshd instead of failing.
+              wait_for_ssh() {
+                deadline=$((SECONDS + 120))
+                while [ "$SECONDS" -lt "$deadline" ]; do
+                  if (exec 3<>"/dev/tcp/$1/22") 2>/dev/null; then
+                    exec 3<&-
+                    return 0
+                  fi
+                  sleep 2
+                done
+                echo "sshd on $1 did not come up within 120s" >&2
+                return 1
+              }
+
+              if [ -n "''${1:-}" ]; then
+                wait_for_ssh "$(nix eval --raw "path:$root#topology.hosts.$1.ip")"
+              else
+                for ip in $(nix eval --json "path:$root#topology.hosts" \
+                  --apply 'h: map (x: x.ip) (builtins.attrValues h)' | tr -d '[]",'); do
+                  wait_for_ssh "$ip"
+                done
+              fi
+
               exec ${deployPkg}/bin/deploy "$root#''${1:-}"
             '';
           };
