@@ -111,12 +111,13 @@ topology.nix               # vmid, ip, cores, memory, disk, domain per host
 hosts/<svc>/default.nix    # thin service config (spoolman is the first)
 modules/base.nix           # proxmoxLXC profile, ssh, firewall, nix settings
 deploy.nix                 # deploy-rs nodes generated from topology
+infra/default.nix          # Proxmox resources, generated from topology (terranix)
+tofu/                      # OpenTofu workdir: state + the generated config.tf.json
 ```
 
 Still missing: `scripts/deploy.sh` (snapshot + health check + rollback),
-`checks/` (fmt, statix, deadnix, topology consistency),
-`modules/{secrets,logging}.nix`, and the generation of the OpenTofu tfvars from
-`topology.nix`.
+`checks/` (fmt, statix, deadnix, topology consistency) and
+`modules/{secrets,logging}.nix`.
 
 **Exit criteria:** `nix flake check` is green, `tofu plan` on the generated
 tfvars has no diff, and one host is described entirely inside `topology.nix`.
