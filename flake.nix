@@ -75,9 +75,10 @@
 
       # One command to reconcile Proxmox and push the NixOS configuration.
       #
-      #   nix run .#deploy-all                 # everything
-      #   nix run .#deploy -- spoolman         # one service
-      #   nix run .#infra-apply                # only the containers
+      #   nix run                               # everything
+      #   nix run .#deploy-all                  # everything
+      #   nix run .#deploy -- spoolman          # reconcile, then deploy one service
+      #   nix run .#infra-apply                 # only the containers, no deploy
       apps = forAllSystems (
         system:
         let
@@ -85,7 +86,8 @@
           json = self.packages.${system}.infra;
           deployPkg = deploy-rs.packages.${system}.default;
 
-          # Both apps need the token; it comes from the environment, or from the
+          # Shared by every app: locate the repo, refresh the generated JSON and
+          # obtain the token. The token comes from the environment, or from the
           # legacy secrets file when running on the workstation.
           preamble = ''
             root="$PWD"
@@ -104,25 +106,28 @@
               echo "set TF_VAR_proxmox_token=user@realm!tokenid=secret" >&2
               exit 1
             fi
+
+            # An empty plan means nothing is touched: OpenTofu prints
+            # "No changes" and returns without asking for confirmation.
+            tofu init -input=false -no-color
+            tofu plan -input=false -no-color
+            tofu apply -input=false -no-color
           '';
 
           infraApply = pkgs.writeShellApplication {
             name = "infra-apply";
             runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused ];
-            text = ''
-              ${preamble}
-              tofu init -input=false
-              tofu plan -input=false
-              tofu apply -input=false
-            '';
+            text = "${preamble}";
           };
 
-          mkDeploy = name: pkgs.writeShellApplication {
+          # Reconcile first, then hand the node(s) to deploy-rs. With no
+          # argument deploy-rs takes every node in the flake.
+          orchestrate = name: pkgs.writeShellApplication {
             inherit name;
-            runtimeInputs = [ deployPkg pkgs.git ];
+            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused deployPkg pkgs.git ];
             text = ''
-              root="$PWD"
-              [ -d "$root/tofu" ] || { echo "run this from the repository root" >&2; exit 1; }
+              ${preamble}
+              cd "$root"
               exec ${deployPkg}/bin/deploy "$root#''${1:-}"
             '';
           };
@@ -135,26 +140,13 @@
           };
           deploy = {
             type = "app";
-            program = "${mkDeploy "deploy"}/bin/deploy";
-            meta.description = "Deploy one service (nix run .#deploy -- <name>) or all";
+            program = "${orchestrate "deploy"}/bin/deploy";
+            meta.description = "Reconcile Proxmox, then deploy one service or all";
           };
           deploy-all = {
             type = "app";
+            program = "${orchestrate "deploy-all"}/bin/deploy-all";
             meta.description = "Reconcile Proxmox, then deploy every service";
-            program = "${
-              pkgs.writeShellApplication {
-                name = "deploy-all";
-                runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused deployPkg pkgs.git ];
-                text = ''
-                  ${preamble}
-                  tofu init -input=false
-                  tofu plan -input=false
-                  tofu apply -input=false
-                  cd "$root"
-                  exec ${deployPkg}/bin/deploy "$root#"
-                '';
-              }
-            }/bin/deploy-all";
           };
           default = self.apps.${system}.deploy-all;
         }

@@ -28,13 +28,19 @@ Everything is one flake now: `topology.nix` → terranix → `config.tf.json` �
 OpenTofu, and `deploy-rs` for the software. Two entry points:
 
 ```bash
+nix run                           # = deploy-all
 nix run .#deploy-all              # reconcile Proxmox, then deploy everything
-nix run .#deploy -- spoolman      # one service
+nix run .#deploy -- spoolman      # reconcile, then deploy one service
 nix run .#infra-apply             # only the containers, no deploy
 ```
 
-`infra-apply` **shows the plan and asks before applying**; it is not
-`--auto-approve`. The token comes from `TF_VAR_proxmox_token`, or from
+Every entry point reconciles first. With an empty plan OpenTofu prints
+"No changes" and returns without asking anything — a deploy with nothing to
+change never destroys and never prompts. It asks only when the plan is
+non-empty, which is exactly when you want to look.
+
+Note that `deploy -- <svc>` reconciles the **whole** fleet before deploying that
+one service: the containers and the services are two different layers. The token comes from `TF_VAR_proxmox_token`, or from
 `terraform/secrets.tfvars` when run on the workstation.
 
 The base image is the only manual step, and only when it changes:
