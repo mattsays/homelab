@@ -20,6 +20,16 @@
       lifecycle = "persistent";
     };
 
+    ddns = {
+      vmid = 202;
+      ip = "10.0.46.202";
+      cores = 1;
+      memory = 512;
+      diskSize = "4G";
+      domain = "ddns.puccia.org";
+      lifecycle = "ephemeral";
+    };
+
     spoolman = {
       vmid = 200;
       ip = "10.0.46.200";

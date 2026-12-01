@@ -132,23 +132,25 @@
           # argument deploy-rs takes every node in the flake.
           orchestrate = name: pkgs.writeShellApplication {
             inherit name;
-            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused deployPkg pkgs.git pkgs.nix ];
+            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused deployPkg pkgs.git pkgs.nix pkgs.openssh ];
             text = ''
               ${preamble}
               cd "$root"
 
               # A container created by the apply above is still booting when
               # deploy-rs connects. Wait for sshd instead of failing.
+              # TCP open is not enough: sshd accepts connections before the
+              # host keys exist. Wait until a real login succeeds.
               wait_for_ssh() {
-                deadline=$((SECONDS + 120))
+                deadline=$((SECONDS + 180))
                 while [ "$SECONDS" -lt "$deadline" ]; do
-                  if (exec 3<>"/dev/tcp/$1/22") 2>/dev/null; then
-                    exec 3<&-
+                  if ssh -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=no \
+                      "root@$1" true 2>/dev/null; then
                     return 0
                   fi
-                  sleep 2
+                  sleep 3
                 done
-                echo "sshd on $1 did not come up within 120s" >&2
+                echo "ssh login on $1 did not work within 180s" >&2
                 return 1
               }
 
