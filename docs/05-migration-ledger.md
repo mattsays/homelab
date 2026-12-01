@@ -9,6 +9,7 @@ Which service runs where, and what it replaced. The baseline of everything is in
 | caddy | CT 201 / `10.0.46.201` | CT 121 `caddy` | deployed, **DNS not switched yet** |
 | ddns | CT 202 / `10.0.46.202` | CT 112 `ddns` | **migrated**, old stopped |
 | beszel | CT 203 / `10.0.46.203` | CT 107 `grafana` + CT 108 `influxdb` | hub deployed, agents waiting for the token |
+| dns | CT 204 / `10.0.46.204` | CT 101 `pihole` | **migrated**, containers use it; LAN still on pihole |
 
 ## Notes per service
 
@@ -55,6 +56,17 @@ CNAME goes through `net.puccia.org`, which still points at the old caddy). Every
 host runs the agent, configured to connect outbound with a universal token; the
 unit is skipped by `ConditionPathExists` until
 `/var/lib/secrets/beszel-agent.env` exists.
+
+**dns** — dnsmasq with the records generated from `topology.nix` and from the
+same `routes.nix` set that caddy uses: a name that is a route becomes a CNAME to
+`net.puccia.org`, a host without a route gets an A, and six infrastructure names
+are listed by hand. `ddns.puccia.org` is deliberately absent: it is the public
+Cloudflare record, not an internal one.
+
+The eight CNAMEs that had no route (boot, calibre, finance, git, latex, mealie,
+netboot, parts) and the two the owner removed (loki, desk) are gone on purpose.
+pbs, pvebackups and muos are chained through the old caddy, which owns the
+WireGuard and Tailscale links the new proxy lacks.
 
 ## Secrets provisioned by hand
 

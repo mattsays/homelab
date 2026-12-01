@@ -13,6 +13,7 @@
     upstream = "https://10.0.46.1:8006";
     proxyOptions = ''
       transport http {
+        tls_server_name {http.request.host}
         tls_insecure_skip_verify
       }
     '';
@@ -80,10 +81,39 @@
   "code.puccia.org" = "10.0.46.140:3000";
   "search.puccia.org" = "10.0.46.142:8888";
 
-  # Deliberately not here:
-  #
-  #   pbs.puccia.org, pvebackups.puccia.org
-  #     -> oracle.puccia.org:8007, reached through the WireGuard link that lives
-  #        inside the old caddy container. The new proxy has no such tunnel.
-  #
+  # Temporary: chained through the old caddy, .121, which has the links this
+  # proxy lacks. pbs and pvebackups need the WireGuard tunnel that lives inside
+  # CT 121; muos needs a tailnet, and CT 121 is on Tailscale.
+  # Remove these three once the new proxy owns those links.
+  "pbs.puccia.org" = {
+    upstream = "https://10.0.46.121:443";
+    proxyOptions = ''
+      transport http {
+        # The old proxy picks the vhost by SNI, and the upstream here is an IP:
+        # without this the handshake has no matching certificate.
+        tls_server_name {http.request.host}
+        tls_insecure_skip_verify
+      }
+    '';
+  };
+  "pvebackups.puccia.org" = {
+    upstream = "https://10.0.46.121:443";
+    proxyOptions = ''
+      transport http {
+        tls_server_name {http.request.host}
+        tls_insecure_skip_verify
+      }
+    '';
+  };
+  "muos.puccia.org" = {
+    upstream = "https://10.0.46.121:443";
+    proxyOptions = ''
+      transport http {
+        tls_server_name {http.request.host}
+        tls_insecure_skip_verify
+      }
+    '';
+  };
+
+  # spools.puccia.org lives in hosts/spoolman/routes.nix, pointing at CT 200.
 }

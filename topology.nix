@@ -22,6 +22,17 @@
       startupOrder = 0;
     };
 
+    dns = {
+      vmid = 204;
+      ip = "10.0.46.204";
+      cores = 1;
+      memory = 512;
+      diskSize = "4G";
+      domain = "dns.puccia.org";
+      # every record is generated, nothing to keep here
+      lifecycle = "ephemeral";
+    };
+
     beszel = {
       vmid = 203;
       ip = "10.0.46.203";

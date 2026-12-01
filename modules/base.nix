@@ -33,7 +33,7 @@
   # fall back to the public resolvers and *.puccia.org does not exist inside
   # the lab. networking.nameservers is not enough when networkd owns the link.
   services.resolved.settings.Resolve = {
-    DNS = [ "10.0.46.101" ];
+    DNS = [ "10.0.46.204" ];
     FallbackDNS = [ ];
   };
 

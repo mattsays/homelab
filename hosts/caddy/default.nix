@@ -7,11 +7,7 @@
 { lib, ... }:
 let
   topology = import (../.. + "/topology.nix");
-  routesFile = name: ../.. + "/hosts/${name}/routes.nix";
-  withRoutes = lib.filter (name: builtins.pathExists (routesFile name)) (
-    builtins.attrNames topology.hosts
-  );
-  allRoutes = lib.foldl' (acc: name: acc // import (routesFile name)) { } withRoutes;
+  allRoutes = import (../../lib/routes.nix) { inherit lib topology; };
 in
 {
   services.caddy = {
