@@ -50,6 +50,18 @@
     options = "--delete-older-than 7d";
   };
 
+  # Agent for the beszel hub, on every container. It connects outbound with a
+  # universal token, so no port is opened here. The unit is skipped until the
+  # token file exists, so a host without the secret is not a failing service.
+  services.beszel.agent = {
+    enable = true;
+    environment.HUB_URL = "http://10.0.46.203:8090";
+    environmentFile = "/var/lib/secrets/beszel-agent.env";
+    openFirewall = false; # outbound websocket only
+  };
+
+  systemd.services.beszel-agent.unitConfig.ConditionPathExists = "/var/lib/secrets/beszel-agent.env";
+
   environment.systemPackages = with pkgs; [
     curl
     htop

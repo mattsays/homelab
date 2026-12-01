@@ -22,6 +22,17 @@
       startupOrder = 0;
     };
 
+    beszel = {
+      vmid = 203;
+      ip = "10.0.46.203";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "beszel.puccia.org";
+      # holds the metrics history and the system registry
+      lifecycle = "persistent";
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";

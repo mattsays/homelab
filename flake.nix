@@ -33,6 +33,9 @@
           modules = [
             ./modules/base.nix
             ./hosts/${name}
+            # The logical name from topology.nix; Proxmox owns the real
+            # hostname, so the fleet needs its own label.
+            { services.beszel.agent.environment.SYSTEM_NAME = name; }
           ];
         };
 
@@ -158,7 +161,8 @@
                 wait_for_ssh "$(nix eval --raw "path:$root#topology.hosts.$1.ip")"
               else
                 for ip in $(nix eval --json "path:$root#topology.hosts" \
-                  --apply 'h: map (x: x.ip) (builtins.attrValues h)' | tr -d '[]",'); do
+                  --apply 'h: map (x: x.ip) (builtins.attrValues h)' \
+                  | tr -d '[]"' | tr ',' ' '); do
                   wait_for_ssh "$ip"
                 done
               fi
