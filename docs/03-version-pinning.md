@@ -75,3 +75,31 @@ nix eval --raw .#nixosConfigurations.<svc>.config.systemd.services.<unit>.servic
 The store path in `ExecStart` is the version that will actually run. If it still
 shows the host's package, the overlay is not reaching that module — usually
 because the module references a differently named attribute.
+
+## When does anything update?
+
+`flake.lock` pins the exact revision and `nix run` builds from it. **Nothing
+moves unless you update the lock:**
+
+```bash
+nix flake update              # every input to its branch head
+nix flake update nixpkgs      # only nixpkgs
+```
+
+At the time of writing the lock is on `9aa1957a9779`, which is exactly the
+`nixos-26.05` channel head (`nixos-26.05.15439.9aa1957a9779`): locking the branch
+yesterday picked up the current build.
+
+What that branch carries, and how often:
+
+| Branch | Content | Cadence |
+| --- | --- | --- |
+| `nixos-26.05` (ours) | bug fixes and security updates; version bumps only when justified | continuous cherry-picks, but no major upgrades by policy |
+| `nixos-unstable` | everything, daily | if you point an input here, every `nix flake update` is a real upgrade |
+
+So the risk is not "I ran `nix run` and something moved". The risk is concentrated
+in the moment you run `nix flake update`, and it is a choice.
+
+Practical rule: update on purpose, one host at a time
+(`nix run .#deploy -- <svc>`), and for a stateful service take a `pct snapshot`
+first.
