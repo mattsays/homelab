@@ -23,3 +23,8 @@ devenv.local.nix
 .pre-commit-config.yaml
 
 backblaze_passwd
+# terranix output (symlink into the nix store) and build results
+tofu/config.tf.json
+result
+result-*
+tofu/terraform.tfstate*

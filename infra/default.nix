@@ -1,0 +1,119 @@
+# Proxmox resources for the NixOS fleet, generated from topology.nix.
+#
+# Terranix turns this into config.tf.json; OpenTofu applies it. There is no HCL
+# and no tfvars: adding a container is a line in topology.nix.
+{ lib, ... }:
+let
+  topology = import ../topology.nix;
+
+  mkContainer =
+    name: host:
+    {
+      resource.proxmox_virtual_environment_container.${name} = {
+        node_name = "puccia";
+        vm_id = host.vmid;
+        unprivileged = true;
+
+        features = [ { nesting = true; } ];
+        cpu = [ { cores = host.cores; } ];
+        memory = [
+          {
+            dedicated = host.memory;
+            # Matches what pct create sets; without it the plan would drop swap to 0.
+            swap = host.memory;
+          }
+        ];
+
+        disk = [
+          {
+            datastore_id = "local-lvm";
+            size = lib.toInt (lib.removeSuffix "G" host.diskSize);
+          }
+        ];
+
+        operating_system = [
+          {
+            template_file_id = topology.template;
+            # Makes PVE::LXC::Setup::NixOS write the systemd-networkd
+            # configuration; with "unmanaged" the interface stays down.
+            type = "nixos";
+          }
+        ];
+
+        initialization = [
+          {
+            hostname = name;
+            dns = [ { servers = [ "10.0.46.101" ]; } ];
+            ip_config = [
+              {
+                ipv4 = [
+                  {
+                    address = "${host.ip}/24";
+                    gateway = "10.0.46.1";
+                  }
+                ];
+              }
+            ];
+          }
+        ];
+
+        network_interface = [ { name = "eth0"; bridge = "vmbr1"; } ];
+
+        # PVE's defaults, stated explicitly so the plan does not try to remove
+        # them on an imported container.
+        console = [
+          {
+            enabled = true;
+            type = "tty";
+            tty_count = 2;
+          }
+        ];
+
+        description = "nixos/${name} — ${host.domain} — generated from topology.nix";
+        tags = [ "nixos" "tofu" name ];
+
+        start_on_boot = true;
+        started = true;
+
+        lifecycle = [
+          {
+            # A container marked persistent must never be destroyed or
+            # replaced, and Tofu stops at plan time if that is what it would
+            # take.
+            prevent_destroy = host.lifecycle == "persistent";
+
+            # Proxmox does not record which image a container came from, so
+            # an imported container always looks like it needs replacing.
+            # The template matters only at creation time.
+            ignore_changes = [ "operating_system[0].template_file_id" ];
+          }
+        ];
+      };
+    };
+in
+{
+  # Without this OpenTofu would not know where to fetch the provider from.
+  terraform = {
+    required_version = ">= 1.8";
+    required_providers.proxmox = {
+      source = "bpg/proxmox";
+      version = "~> 0.124";
+    };
+  };
+
+  provider.proxmox = {
+    endpoint = "https://10.0.46.1:8006/";
+    api_token = "\${var.proxmox_token}";
+    insecure = true;
+  };
+
+  # Passed as TF_VAR_proxmox_token="user@realm!tokenid=secret" at plan time,
+  # so it never lands in the generated JSON.
+  variable.proxmox_token = {
+    type = "string";
+    sensitive = true;
+  };
+}
+// lib.foldl' (acc: name: lib.recursiveUpdate acc (mkContainer name topology.hosts.${name})) { } (
+  builtins.attrNames topology.hosts
+)

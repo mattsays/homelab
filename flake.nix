@@ -10,10 +10,16 @@
       url = "github:serokell/deploy-rs";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Generates the Terraform/OpenTofu JSON from Nix instead of writing HCL.
+    terranix = {
+      url = "github:terranix/terranix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    { self, nixpkgs, deploy-rs, ... }:
+    { self, nixpkgs, deploy-rs, terranix, ... }:
     let
       lib = nixpkgs.lib;
       topology = import ./topology.nix;
@@ -37,6 +43,9 @@
       forAllSystems = lib.genAttrs systems;
     in
     {
+      # Consumed by tofu/ (generated tfvars) and by the docs.
+      inherit topology;
+
       nixosConfigurations = lib.mapAttrs mkHost topology.hosts // {
         # Bootstrap image: NixOS + sshd + the key, no service. Built once,
         # uploaded as a template, cloned for every container; the service
@@ -55,6 +64,14 @@
           topology
           ;
       };
+
+      # `nix build .#infra` produces config.tf.json for the Proxmox resources.
+      packages = forAllSystems (system: {
+        infra = terranix.lib.terranixConfiguration {
+          inherit system;
+          modules = [ ./infra/default.nix ];
+        };
+      });
 
       devShells = forAllSystems (system: {
         default = nixpkgs.legacyPackages.${system}.mkShell {

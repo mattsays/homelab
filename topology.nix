@@ -4,6 +4,10 @@
 # here: the VMID, the address, the resources, the public name. Adding a service
 # means adding one entry plus its host directory.
 {
+  # Bootstrap image: built once from nixosConfigurations.base and uploaded to
+  # /var/lib/vz/template/cache/ on the node.
+  template = "local:vztmpl/nixos-image-lxc-proxmox-26.05.20261129.9aa1957-x86_64-linux.tar.xz";
+
   hosts = {
     spoolman = {
       vmid = 200;
@@ -12,6 +16,9 @@
       memory = 512; # MiB
       diskSize = "8G";
       domain = "spools.puccia.org";
+      # ephemeral: no data worth keeping, may be rebuilt from scratch.
+      # persistent: the reconciler must never destroy it (prevent_destroy).
+      lifecycle = "ephemeral";
     };
   };
 }
