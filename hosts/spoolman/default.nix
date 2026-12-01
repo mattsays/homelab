@@ -1,4 +1,4 @@
-{ ... }:
+{ inputs, ... }:
 {
   services.spoolman = {
     enable = true;

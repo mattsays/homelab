@@ -19,7 +19,7 @@
   };
 
   outputs =
-    { self, nixpkgs, deploy-rs, terranix, ... }:
+    inputs@{ self, nixpkgs, deploy-rs, terranix, ... }:
     let
       lib = nixpkgs.lib;
       topology = import ./topology.nix;
@@ -28,6 +28,8 @@
         name: _host:
         lib.nixosSystem {
           system = "x86_64-linux";
+          # Lets a host reference a pinned input, e.g. inputs.nixpkgs-25-11.
+          specialArgs = { inherit inputs; };
           modules = [
             ./modules/base.nix
             ./hosts/${name}
