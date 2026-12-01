@@ -12,11 +12,21 @@ Which service runs where, and what it replaced. The baseline of everything is in
 
 ## Notes per service
 
-**caddy** — serves spoolman, pve and pihole through the new proxy on `.201`, but
-`net.puccia.org` still points at `.121`, so production traffic does not use it
-yet. Two things block the switch: the Cloudflare token has to exist on the
-container (`/var/lib/acme/cloudflare.env`, currently a self-signed placeholder),
-and `pbs.puccia.org` needs the WireGuard link that only the old caddy has.
+**caddy** — the new proxy has every route of the old Caddyfile (48 vhosts:
+`hosts/caddy/routes.nix` for the ones not migrated yet, `hosts/spoolman/routes.nix`
+for the migrated one) and a real Let's Encrypt wildcard certificate
+(`/var/lib/acme/cloudflare.env` provisioned from the legacy certbot token).
+
+`net.puccia.org` still points at `.121`, so production traffic does not use it.
+Two routes are deliberately missing and would break at the switch:
+
+- `pbs.puccia.org` / `pvebackups.puccia.org` — the upstream is reached through a
+  WireGuard link that lives inside the old caddy container;
+- `muos.puccia.org` — the upstream is a Tailscale address and the new proxy is
+  not on the tailnet.
+
+Either give the new caddy those two links, or keep a chain to `.121` for those
+two names only.
 
 **ddns** — `services.cloudflare-ddns`, same tool as the old Docker container.
 Token in `/var/lib/secrets/cloudflare-ddns.env` (not in the store); record
