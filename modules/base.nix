@@ -28,6 +28,15 @@
 
   networking.firewall.enable = true;
 
+  # Proxmox writes /etc/resolv.conf, but NixOS replaces it with the resolved
+  # stub. Without an explicit upstream configured in resolved, the containers
+  # fall back to the public resolvers and *.puccia.org does not exist inside
+  # the lab. networking.nameservers is not enough when networkd owns the link.
+  services.resolved.settings.Resolve = {
+    DNS = [ "10.0.46.101" ];
+    FallbackDNS = [ ];
+  };
+
   time.timeZone = "Europe/Rome";
   i18n.defaultLocale = "en_US.UTF-8";
 
