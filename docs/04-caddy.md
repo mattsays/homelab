@@ -22,6 +22,46 @@ So adding a hostname touches only the service's directory, and adding a service
 that ships a `routes.nix` is picked up without editing caddy. A service without
 one (a container that only serves on the LAN) simply contributes nothing.
 
+## Routes that are more than a reverse_proxy
+
+A route is either a bare string (the common case) or an attrset with two extra
+fields:
+
+| Field | Goes | Use |
+| --- | --- | --- |
+| `upstream` | after `reverse_proxy` | the destination, e.g. `https://10.0.46.1:8006` |
+| `proxyOptions` | inside the `reverse_proxy` block | `transport`, headers, timeouts |
+| `vhostOptions` | before it | `redir`, `encode`, `basic_auth` |
+
+```nix
+{
+  # HTTPS upstream with a self-signed certificate
+  "pve.puccia.org" = {
+    upstream = "https://10.0.46.1:8006";
+    proxyOptions = ''
+      transport http {
+        tls_insecure_skip_verify
+      }
+    '';
+  };
+
+  # redirect and compression
+  "pihole.puccia.org" = {
+    upstream = "10.0.46.101:80";
+    vhostOptions = ''
+      encode zstd gzip
+      redir / /admin{uri}
+    '';
+  };
+}
+```
+
+Both of these generated the same two blocks as the hand-written Caddyfile they
+came from, and both answer through the new proxy (`pve` 200, `pihole` 302).
+
+The **policy** is still not theirs to set: `tls` and the access log are added by
+the proxy for every vhost, whatever the route says.
+
 ## What the generated config looks like
 
 ```caddyfile

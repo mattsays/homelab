@@ -24,13 +24,30 @@ in
       }
     '';
 
-    virtualHosts = lib.mapAttrs (hostname: upstream: {
-      # One wildcard certificate for the whole domain, renewed by ACME.
-      useACMEHost = "puccia.org";
-      extraConfig = ''
-        reverse_proxy ${upstream}
-      '';
-    }) allRoutes;
+    virtualHosts = lib.mapAttrs (
+      hostname: route:
+      let
+        # Shorthand for the common case, or an attrset when the route needs
+        # more: proxyOptions goes inside the reverse_proxy block,
+        # vhostOptions before it.
+        r =
+          if builtins.isString route then
+            {
+              upstream = route;
+            }
+          else
+            route;
+      in
+      {
+        # One wildcard certificate for the whole domain, renewed by ACME.
+        useACMEHost = "puccia.org";
+        extraConfig = lib.concatStringsSep "\n" (
+          lib.optional (r ? vhostOptions) r.vhostOptions
+          ++ [ "reverse_proxy ${r.upstream}" ]
+          ++ lib.optional (r ? proxyOptions) "{\n${r.proxyOptions}\n}"
+        );
+      }
+    ) allRoutes;
   };
 
   # Wildcard certificate through DNS-01: there is no public HTTP endpoint, so
