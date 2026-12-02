@@ -1,5 +1,5 @@
 # Configuration shared by every NixOS container.
-{ pkgs, modulesPath, ... }:
+{ config, pkgs, modulesPath, ... }:
 {
   # The Proxmox LXC profile is opt-in in nixpkgs: it is not in module-list.
   imports = [ (modulesPath + "/virtualisation/proxmox-lxc.nix") ];
@@ -62,14 +62,20 @@
   # Agent for the beszel hub, on every container. It connects outbound with a
   # universal token, so no port is opened here. The unit is skipped until the
   # token file exists, so a host without the secret is not a failing service.
+  # The universal token, decrypted by the host itself: one file, readable by
+  # every container plus the deployer.
+  sops.secrets."beszel_token".sopsFile = ../secrets/beszel-token.yaml;
+
   services.beszel.agent = {
     enable = true;
-    environment.HUB_URL = "http://10.0.46.203:8090";
-    environmentFile = "/var/lib/secrets/beszel-agent.env";
+    environment = {
+      HUB_URL = "http://10.0.46.203:8090";
+      # 0.21 knows how to read the token from a file, so it never lands in the
+      # world-readable environment.
+      TOKEN_FILE = config.sops.secrets."beszel_token".path;
+    };
     openFirewall = false; # outbound websocket only
   };
-
-  systemd.services.beszel-agent.unitConfig.ConditionPathExists = "/var/lib/secrets/beszel-agent.env";
 
   # Written by the deploy app with the key of this VMID, so the container can
   # decrypt its own secrets at activation.

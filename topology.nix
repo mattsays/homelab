@@ -27,7 +27,7 @@
       ip = "10.0.46.204";
       cores = 1;
       memory = 512;
-      diskSize = "4G";
+      diskSize = "8G";
       domain = "dns.puccia.org";
       # every record is generated, nothing to keep here
       lifecycle = "ephemeral";
@@ -49,7 +49,7 @@
       ip = "10.0.46.202";
       cores = 1;
       memory = 512;
-      diskSize = "4G";
+      diskSize = "8G";
       domain = "ddns.puccia.org";
       lifecycle = "ephemeral";
     };

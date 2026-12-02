@@ -20,6 +20,11 @@ keys:
   - &host204 age1dfeq6c4jflzjqceh6m0q6pgpueske43x9qufjfxfwp972ct8gensynl6vf
 
 creation_rules:
+  # One token for every agent: readable by every container, plus the deployer.
+  - path_regex: secrets/beszel-token\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204]
+
   # bootstrap material and anything only the deployer needs
   - path_regex: secrets/.*\.yaml$
     key_groups:

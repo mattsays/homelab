@@ -59,6 +59,12 @@ in
 
       domain-needed = true;
       bogus-priv = true;
+
+      # systemd-resolved keeps TCP 53 on 127.0.0.53/.54 and, unlike 26.05,
+      # will not share it with a wildcard bind. Listen only on the address the
+      # clients use.
+      listen-address = [ "10.0.46.204" ];
+      bind-interfaces = true;
     };
   };
 
