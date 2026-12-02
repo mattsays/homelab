@@ -71,6 +71,10 @@
 
   systemd.services.beszel-agent.unitConfig.ConditionPathExists = "/var/lib/secrets/beszel-agent.env";
 
+  # Written by the deploy app with the key of this VMID, so the container can
+  # decrypt its own secrets at activation.
+  sops.age.keyFile = "/var/lib/sops-nix/age.key";
+
   environment.systemPackages = with pkgs; [
     curl
     htop

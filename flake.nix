@@ -1,5 +1,5 @@
 {
-  description = "Homelab — one NixOS container per service";
+  description = "PucciaLab";
 
   inputs = {
     # Hosts run a released branch, not unstable: a container that rebuilds
@@ -16,10 +16,17 @@
       url = "github:terranix/terranix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Decrypts the per-service secrets on the host, at activation. The key is
+    # pushed by the deploy app and is stable per VMID.
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    inputs@{ self, nixpkgs, deploy-rs, terranix, ... }:
+    inputs@{ self, nixpkgs, deploy-rs, terranix, sops-nix, ... }:
     let
       lib = nixpkgs.lib;
       topology = import ./topology.nix;
@@ -31,6 +38,7 @@
           # Lets a host reference a pinned input, e.g. inputs.nixpkgs-25-11.
           specialArgs = { inherit inputs; };
           modules = [
+            sops-nix.nixosModules.sops
             ./modules/base.nix
             ./hosts/${name}
             # The logical name from topology.nix; Proxmox owns the real
@@ -51,9 +59,6 @@
       # Consumed by tofu/ (generated tfvars) and by the docs.
       inherit topology;
 
-      # Where each secret goes, collected from hosts/<name>/secrets.nix.
-      # The values are encrypted in secrets/homelab.yaml.
-      secrets = import ./lib/secrets.nix { inherit lib topology; };
 
       nixosConfigurations = lib.mapAttrs mkHost topology.hosts // {
         # Bootstrap image: NixOS + sshd + the key, no service. Built once,
@@ -61,7 +66,12 @@
         # itself arrives with the first deploy.
         base = lib.nixosSystem {
           system = "x86_64-linux";
-          modules = [ ./modules/base.nix ];
+          # The bootstrap image shares modules/base.nix, which declares the
+          # sops key path, so it needs the module too.
+          modules = [
+            sops-nix.nixosModules.sops
+            ./modules/base.nix
+          ];
         };
       };
 
@@ -175,32 +185,27 @@
                 return 1
               }
 
-              # Write the files this host needs, from the encrypted store. Only
-              # when the content differs, so a deploy does not bounce services.
-              push_secrets() {
+              # The host decrypts its own secrets with this key. It is the only
+              # thing the deploy writes before activation; sops-nix does the
+              # rest. Stable per VMID, so a rebuilt container keeps its identity.
+              push_host_key() {
                 host="$1"
                 ip="$2"
-                nix eval --json "path:$root#secrets" --apply "s: s.$host or []" \
-                  | jq -r '.[] | [.key, .var, .path, .owner, .group, .mode, (.restart | join(" "))] | @tsv' \
-                  | while IFS="$(printf '\t')" read -r key var path owner group mode restart; do
-                    [ -z "$key" ] && continue
-                    line="$var=$(secret "$key")"
-                    current=$(ssh -n -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" \
-                      "cat $path 2>/dev/null" || true)
-                    [ "$current" = "$line" ] && continue
-                    echo "secrets -> $host:$path"
-                    printf '%s\n' "$line" | ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" \
-                      "umask 077; mkdir -p $(dirname "$path"); cat > $path; chown $owner:$group $path; chmod $mode $path"
-                    for unit in $restart; do
-                      ssh -n -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" "systemctl restart $unit"
-                    done
-                  done
+                vmid=$(nix eval --json "path:$root#topology.hosts.$host.vmid")
+                key=$(SOPS_AGE_KEY_FILE="$sops_key" sops -d --extract "[\"host_$vmid\"]" \
+                  "$root/secrets/hostkeys.yaml")
+                current=$(ssh -n -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" \
+                  "cat /var/lib/sops-nix/age.key 2>/dev/null" || true)
+                [ "$current" = "$key" ] && return 0
+                echo "host key -> $host (vmid $vmid)"
+                printf '%s\n' "$key" | ssh -T -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" \
+                  "umask 077; mkdir -p /var/lib/sops-nix; cat > /var/lib/sops-nix/age.key; chmod 0400 /var/lib/sops-nix/age.key"
               }
 
               for host in $(targets "''${1:-}"); do
                 ip=$(ip_of "$host")
                 wait_for_ssh "$ip"
-                push_secrets "$host" "$ip"
+                push_host_key "$host" "$ip"
               done
 
               exec ${deployPkg}/bin/deploy "$root#''${1:-}"

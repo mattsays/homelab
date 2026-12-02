@@ -1,17 +1,37 @@
-# Secrets are encrypted to two recipients:
-#   - the Mac, which decrypts them at deploy time (never on the hosts)
-#   - an offline recovery key, kept out of the machine, so a lost or formatted
-#     Mac does not mean reissuing every token
+# Secrets are encrypted to:
+#   - the Mac, which can decrypt everything (it deploys and it is where
+#     hostkeys.yaml lives)
+#   - an offline recovery key, so a lost or formatted Mac does not mean
+#     reissuing every token
+#   - for a per-service file, that service's VMID key, so the container can
+#     decrypt its own secrets at boot
 #
-# Never add a host key here: containers are recreated, their identity is not
-# durable. See docs/06-credentials.md.
+# The per-VMID keys are themselves stored encrypted in secrets/hostkeys.yaml,
+# so what a human must keep are still only the two keys above.
 keys:
   - &mac      age1rt2qwgtvhzqdcrezecckqt7tupnhux6pcr2jk3w2x9y2rvxe0saqfdz9uq
   - &recovery age1kxcru37yu56n3f6v4ekesx9g2cesl3e2xh9sq38f7ydulszf44fstxvjlv
 
+  # one per VMID, stable across rebuilds
+  - &host200 age149sp2xanngkhe5mttuedssyxsk05wy23a67elqfg86vrv9defsys4ue663
+  - &host201 age1ug9e9psw32pls9l3v8fujyzd5l8f47ehkkrka6vuwcev5ueezf4szlkw2n
+  - &host202 age10zkz7deyar44ve2vy2c879dcsszkuln4ydat3dahh4symvrl9psqvvglps
+  - &host203 age1n3dcesj5ptw2rpp86dk4genf0slsyzes0mdlut9l63muwdcgp4ts3cqut7
+  - &host204 age1dfeq6c4jflzjqceh6m0q6pgpueske43x9qufjfxfwp972ct8gensynl6vf
+
 creation_rules:
+  # bootstrap material and anything only the deployer needs
   - path_regex: secrets/.*\.yaml$
     key_groups:
-      - age:
-          - *mac
-          - *recovery
+      - age: [*mac, *recovery]
+
+  # one file per service, readable by that container
+  - path_regex: hosts/caddy/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host201]
+  - path_regex: hosts/ddns/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host202]
+  - path_regex: hosts/beszel/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host203]

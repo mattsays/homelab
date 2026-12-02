@@ -1,8 +1,11 @@
 # Credentials
 
-Every secret lives encrypted in `secrets/homelab.yaml`, in this repository. The
-hosts hold no key and no copy that survives a rebuild: the machine that deploys
-decrypts, writes the files, and restarts what needs restarting.
+Every secret lives encrypted in this repository. Each container decrypts **its
+own** at activation, with a key that is stable per VMID: recreating a container
+does not change its identity, so the same key keeps working.
+
+The deploy app writes one thing only, the host's age key, then hands over to
+sops-nix.
 
 ## The store
 
@@ -11,11 +14,23 @@ sops -d secrets/homelab.yaml          # what is inside
 sops secrets/homelab.yaml             # edit in place, re-encrypted on save
 ```
 
-| Key | Consumer | Written to |
+| File | Encrypted for | Contains |
 | --- | --- | --- |
-| `proxmox_token` | the deploy app (OpenTofu) | never written to a host |
-| `cloudflare_acme` | caddy, ACME DNS-01 | CT 201 `/var/lib/acme/cloudflare.env` |
-| `cloudflare_ddns` | ddns | CT 202 `/var/lib/secrets/cloudflare-ddns.env` |
+| `secrets/homelab.yaml` | the Mac + recovery | `proxmox_token`, used by the deploy app |
+| `secrets/hostkeys.yaml` | the Mac + recovery | one age key per VMID |
+| `hosts/<svc>/secrets.yaml` | that VMID + the Mac + recovery | the service's own values |
+
+The per-service file lands in the service's own module, not in a central table:
+
+```nix
+sops.secrets."cloudflare_acme".sopsFile = ./secrets.yaml;
+sops.templates."acme.env" = {
+  content = "CLOUDFLARE_DNS_API_TOKEN=${config.sops.placeholder."cloudflare_acme"}\n";
+  path = "/var/lib/acme/cloudflare.env";
+  owner = "root"; group = "acme"; mode = "0440";
+  restartUnits = [ "caddy.service" ];
+};
+```
 
 `hosts/<name>/secrets.nix` is the table of targets for that host: which key,
 into which file, with which owner and mode, and which units to restart. It is read by the deploy app, which
@@ -39,9 +54,12 @@ recipient. The store is readable again and re-encrypted for the new machine.
 
 ## Adding a secret
 
-1. `sops secrets/homelab.yaml` and add the entry.
-2. Declare the target in `hosts/<name>/secrets.nix`.
-3. `nix run .#deploy -- <host>`. The app writes the file and restarts the units.
+1. `sops hosts/<svc>/secrets.yaml` and add the value.
+2. Declare it in that host's `default.nix` with `sops.secrets` + `sops.templates`.
+3. `nix run .#deploy -- <host>`. The container decrypts it itself at activation.
+
+To add a host, add its VMID key to `secrets/hostkeys.yaml`, its public key to
+`.sops.yaml`, and a `creation_rule` for its file.
 
 Nothing else: no key on the host, no file to copy by hand.
 
@@ -69,8 +87,9 @@ ddns only needs its token when the public address changes.
 nix run .#deploy -- <name>
 ```
 
-That is the whole procedure. The container is created from topology, the system
-is deployed, and the secrets are written by the same command. The ledger
+That is the whole procedure. The container is created from topology, the host
+key is written by the deploy, and the container decrypts its secrets on
+activation — no manual copy, and no secret that survives a rebuild. The ledger
 ([`05-migration-ledger.md`](05-migration-ledger.md)) is then only a history, not
 a checklist.
 

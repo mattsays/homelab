@@ -4,7 +4,7 @@
 # Routing lives next to each service, in hosts/<svc>/routes.nix, and is
 # collected below at evaluation time. Adding a hostname to a service therefore
 # touches only that service's directory.
-{ lib, ... }:
+{ lib, config, ... }:
 let
   topology = import (../.. + "/topology.nix");
   allRoutes = import (../../lib/routes.nix) { inherit lib topology; };
@@ -64,4 +64,20 @@ in
     80
     443
   ];
+
+  # Encrypted in hosts/caddy/secrets.yaml for this VMID's key: the container
+  # decrypts it at activation, through the key the deploy writes.
+  sops.secrets."cloudflare_acme".sopsFile = ./secrets.yaml;
+
+  sops.templates."acme.env" = {
+    content = "CLOUDFLARE_DNS_API_TOKEN=${config.sops.placeholder."cloudflare_acme"}\n";
+    path = "/var/lib/acme/cloudflare.env";
+    owner = "root";
+    group = "acme";
+    mode = "0440";
+    restartUnits = [
+      "acme-order-renew-puccia.org.service"
+      "caddy.service"
+    ];
+  };
 }
