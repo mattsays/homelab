@@ -51,6 +51,9 @@
       # Consumed by tofu/ (generated tfvars) and by the docs.
       inherit topology;
 
+      # Where each secret goes; the values are encrypted in secrets/.
+      secrets = import ./secrets.nix;
+
       nixosConfigurations = lib.mapAttrs mkHost topology.hosts // {
         # Bootstrap image: NixOS + sshd + the key, no service. Built once,
         # uploaded as a template, cloned for every container; the service
@@ -102,15 +105,19 @@
             fi
             cd "$root/tofu"
             ln -sfn "${json}" config.tf.json
-            if [ -z "''${TF_VAR_proxmox_token:-}" ] && [ -f "$root/terraform/secrets.tfvars" ]; then
-              eval "$(grep -E '^token_(id|secret)' "$root/terraform/secrets.tfvars" \
-                | sed -E 's/^token_id *= *"?([^"]*)"?/TID=\1/; s/^token_secret *= *"?([^"]*)"?/TSEC=\1/')"
-              export TF_VAR_proxmox_token="$TID=$TSEC"
-            fi
-            if [ -z "''${TF_VAR_proxmox_token:-}" ]; then
-              echo "set TF_VAR_proxmox_token=user@realm!tokenid=secret" >&2
+            # Every secret comes from secrets/homelab.yaml, decrypted on this
+            # machine and never stored on a host. The key path is explicit:
+            # sops does not reliably find the default one.
+            sops_key="''${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
+            if [ ! -f "$sops_key" ]; then
+              echo "missing age key: $sops_key" >&2
               exit 1
             fi
+            secret() {
+              SOPS_AGE_KEY_FILE="$sops_key" sops -d --extract "[\"$1\"]" "$root/secrets/homelab.yaml"
+            }
+            TF_VAR_proxmox_token="$(secret proxmox_token)"
+            export TF_VAR_proxmox_token
 
             # An empty plan means nothing is touched: OpenTofu prints
             # "No changes" and returns without asking for confirmation.
@@ -127,7 +134,7 @@
 
           infraApply = pkgs.writeShellApplication {
             name = "infra-apply";
-            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused ];
+            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused pkgs.sops ];
             text = "${preamble}";
           };
 
@@ -135,19 +142,29 @@
           # argument deploy-rs takes every node in the flake.
           orchestrate = name: pkgs.writeShellApplication {
             inherit name;
-            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused deployPkg pkgs.git pkgs.nix pkgs.openssh ];
+            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused deployPkg pkgs.git pkgs.nix pkgs.openssh pkgs.sops pkgs.jq ];
             text = ''
               ${preamble}
               cd "$root"
 
+              targets() {
+                if [ -n "''${1:-}" ]; then
+                  echo "$1"
+                else
+                  nix eval --json "path:$root#topology.hosts" \
+                    --apply 'h: builtins.attrNames h' | tr -d '[]"' | tr ',' ' '
+                fi
+              }
+
+              ip_of() { nix eval --raw "path:$root#topology.hosts.$1.ip"; }
+
               # A container created by the apply above is still booting when
-              # deploy-rs connects. Wait for sshd instead of failing.
-              # TCP open is not enough: sshd accepts connections before the
-              # host keys exist. Wait until a real login succeeds.
+              # deploy-rs connects. TCP open is not enough: sshd accepts
+              # connections before the host keys exist.
               wait_for_ssh() {
                 deadline=$((SECONDS + 180))
                 while [ "$SECONDS" -lt "$deadline" ]; do
-                  if ssh -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=no \
+                  if ssh -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=accept-new \
                       "root@$1" true 2>/dev/null; then
                     return 0
                   fi
@@ -157,15 +174,33 @@
                 return 1
               }
 
-              if [ -n "''${1:-}" ]; then
-                wait_for_ssh "$(nix eval --raw "path:$root#topology.hosts.$1.ip")"
-              else
-                for ip in $(nix eval --json "path:$root#topology.hosts" \
-                  --apply 'h: map (x: x.ip) (builtins.attrValues h)' \
-                  | tr -d '[]"' | tr ',' ' '); do
-                  wait_for_ssh "$ip"
-                done
-              fi
+              # Write the files this host needs, from the encrypted store. Only
+              # when the content differs, so a deploy does not bounce services.
+              push_secrets() {
+                host="$1"
+                ip="$2"
+                nix eval --json "path:$root#secrets" --apply "s: s.$host or []" \
+                  | jq -r '.[] | [.key, .var, .path, .owner, .group, .mode, (.restart | join(" "))] | @tsv' \
+                  | while IFS="$(printf '\t')" read -r key var path owner group mode restart; do
+                    [ -z "$key" ] && continue
+                    line="$var=$(secret "$key")"
+                    current=$(ssh -n -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" \
+                      "cat $path 2>/dev/null" || true)
+                    [ "$current" = "$line" ] && continue
+                    echo "secrets -> $host:$path"
+                    printf '%s\n' "$line" | ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" \
+                      "umask 077; mkdir -p $(dirname "$path"); cat > $path; chown $owner:$group $path; chmod $mode $path"
+                    for unit in $restart; do
+                      ssh -n -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" "systemctl restart $unit"
+                    done
+                  done
+              }
+
+              for host in $(targets "''${1:-}"); do
+                ip=$(ip_of "$host")
+                wait_for_ssh "$ip"
+                push_secrets "$host" "$ip"
+              done
 
               exec ${deployPkg}/bin/deploy "$root#''${1:-}"
             '';

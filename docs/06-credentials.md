@@ -1,62 +1,86 @@
 # Credentials
 
-What exists, who consumes it, and how to get it back. Most of these cannot be
-read again anywhere: the provider shows the value once, so "recovery" means
-issuing a new one and knowing exactly where it goes.
+Every secret lives encrypted in `secrets/homelab.yaml`, in this repository. The
+hosts hold no key and no copy that survives a rebuild: the machine that deploys
+decrypts, writes the files, and restarts what needs restarting.
 
-## Three classes
-
-| Class | Examples | Lost means |
-| --- | --- | --- |
-| **Reissuable at the provider** | Cloudflare tokens, Proxmox token, Backblaze keys | issue a new one, same scope, paste it in the places below |
-| **Readable from the running service** | database passwords, app secrets in `ansible/*/secrets.env` | read them back from the container while it lives; if it is gone too, reset them in the app |
-| **Irreplaceable without a side effect** | SSH private key, WireGuard keys, PVE root password | console access through Proxmox, or re-registering peers |
-
-## The map
-
-| Credential | Consumer | Stored | Scope needed | To reissue |
-| --- | --- | --- | --- | --- |
-| Cloudflare token (ACME) | CT 201, `/var/lib/acme/cloudflare.env` | source: `ansible/caddy/cloudflare.ini` | Zone → DNS → Edit on `puccia.org`, Zone → Read | Cloudflare → My Profile → API Tokens → Roll |
-| Cloudflare token (ddns) | CT 202, `/var/lib/secrets/cloudflare-ddns.env` | source: old ddns compose | Zone → DNS → Edit on `puccia.org` | same, a separate token |
-| Proxmox API token | the deploy app, `terraform/secrets.tfvars` | never leaves the Mac | `PVEAuditor` + `VM.Allocate`/`VM.Config`/`Datastore.AllocateSpace` on `/` | Datacenter → Permissions → API Tokens → regenerate |
-| Backblaze application key | immich, nextcloud backups | `ansible/*/backblaze.env` | bucket write | B2 dashboard → Application Keys |
-| SSH private key | the Mac, `~/.ssh/puccia.key` | Mac only; the **public** half is in `modules/base.nix` | — | `pct enter <vmid>`, then add a new public key, or redeploy with a new key in `base.nix` |
-| Beszel universal token | all containers, `/var/lib/secrets/beszel-agent.env` | hub UI | — | Beszel → Settings → Tokens, create a new one |
-| WireGuard keys | old caddy (CT 121), `wg0` | CT 121 | — | regenerate and re-register the peer |
-
-## Reproducing a container by hand
-
-The order matters: the secrets are needed *before* the service starts, and the
-deploy itself needs no secret.
-
-1. `pct create` happens through `nix run` (terranix). The container boots with
-   only the SSH key from `base.nix`.
-2. Deploy: `nix run .#deploy -- <name>`.
-3. Provision the secrets the service reads, then restart it:
+## The store
 
 ```bash
-printf 'CLOUDFLARE_DNS_API_TOKEN=%s\n' "$TOKEN" | ssh root@10.0.46.201 '
-  umask 077
-  install -d -m 0755 /var/lib/acme
-  cat > /var/lib/acme/cloudflare.env
-  chown root:acme /var/lib/acme/cloudflare.env
-  chmod 0440 /var/lib/acme/cloudflare.env
-  systemctl restart acme-order-renew-puccia.org.service caddy'
+sops -d secrets/homelab.yaml          # what is inside
+sops secrets/homelab.yaml             # edit in place, re-encrypted on save
 ```
 
-The `install -d -m 0755` is not cosmetic: `0700` on `/var/lib/acme` leaves the
-directory untraversable for the `caddy` user, and Caddy then fails at start with
-`permission denied` on its own certificate.
+| Key | Consumer | Written to |
+| --- | --- | --- |
+| `proxmox_token` | the deploy app (OpenTofu) | never written to a host |
+| `cloudflare_acme` | caddy, ACME DNS-01 | CT 201 `/var/lib/acme/cloudflare.env` |
+| `cloudflare_ddns` | ddns | CT 202 `/var/lib/secrets/cloudflare-ddns.env` |
 
-## What protects what
+`secrets.nix` is the table of targets: which key, into which file, with which
+owner and mode, and which units to restart. It is read by the deploy app, which
+writes a file **only when its content changes** — a deploy must not bounce a
+service for a token that did not move.
 
-- **Git** protects the *configuration*: routes, records, container definitions.
-  It holds no secret, so it is not a backup of the credentials.
-- **The ledger** ([`05-migration-ledger.md`](05-migration-ledger.md)) says which
-  file each host needs.
-- **This file** says which scope each credential must carry. That is the part
-  that actually saves time after a loss: a new Cloudflare token with the wrong
-  scope fails with an opaque ACME error, not with "missing permission".
+## Two keys, two jobs
 
-The failure mode to design against is not "someone stole the token". It is
-"the token is gone and nobody remembers what it was allowed to do".
+| Key | Where | Why |
+| --- | --- | --- |
+| daily | `~/.config/sops/age/keys.txt` on the Mac | what actually decrypts |
+| recovery | **outside this machine**, e.g. a password manager | what reconstructs the store when the Mac is lost |
+
+`.sops.yaml` encrypts each file to both. The recovery key never touches the
+hosts and is not needed on a normal day.
+
+If the Mac is lost: on the new machine, write the recovery key to
+`~/.config/sops/age/keys.txt`, run `age-keygen -y` to get its public key, add it
+to `.sops.yaml`, `sops updatekeys secrets/homelab.yaml`, and delete the old
+recipient. The store is readable again and re-encrypted for the new machine.
+
+## Adding a secret
+
+1. `sops secrets/homelab.yaml` and add the entry.
+2. Declare the target in `secrets.nix`.
+3. `nix run .#deploy -- <host>`. The app writes the file and restarts the units.
+
+Nothing else: no key on the host, no file to copy by hand.
+
+## If a token is gone
+
+Almost none of these can be read again anywhere; the provider shows the value
+once. Recovery means issuing a new one — the useful knowledge is the **scope**,
+because a token with the wrong permission fails as an opaque error.
+
+| Credential | Scope needed | To reissue |
+| --- | --- | --- |
+| Cloudflare (ACME) | Zone → DNS → Edit on `puccia.org`, Zone → Read | Cloudflare → My Profile → API Tokens → Roll |
+| Cloudflare (ddns) | Zone → DNS → Edit on `puccia.org` | same, a separate token |
+| Proxmox API token | `PVEAuditor` + `VM.*`/`Datastore.AllocateSpace` on `/` | Datacenter → Permissions → API Tokens |
+| Backblaze application key | bucket write | B2 → Application Keys |
+| Beszel universal token | — | hub → Settings → Tokens |
+| SSH private key | — | `pct enter <vmid>`, or change the public half in `modules/base.nix` |
+
+Losing a token is not an outage: the certificate stays valid until renewal, and
+ddns only needs its token when the public address changes.
+
+## Reproducing a container
+
+```bash
+nix run .#deploy -- <name>
+```
+
+That is the whole procedure. The container is created from topology, the system
+is deployed, and the secrets are written by the same command. The ledger
+([`05-migration-ledger.md`](05-migration-ledger.md)) is then only a history, not
+a checklist.
+
+One trap worth remembering: the certificate directory must stay traversable by
+the `caddy` user. `install -d -m 0700 /var/lib/acme` leaves Caddy unable to read
+its own certificate, and it fails at start with `permission denied`.
+
+## The failure mode to design against
+
+Not "someone stole the token". It is "the token is gone and nobody remembers what
+it was allowed to do" — or "the encrypted store is unreadable because the only
+key was on the laptop that died". The first is answered by the table above, the
+second by the recovery key.

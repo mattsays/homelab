@@ -1,0 +1,17 @@
+# Secrets are encrypted to two recipients:
+#   - the Mac, which decrypts them at deploy time (never on the hosts)
+#   - an offline recovery key, kept out of the machine, so a lost or formatted
+#     Mac does not mean reissuing every token
+#
+# Never add a host key here: containers are recreated, their identity is not
+# durable. See docs/06-credentials.md.
+keys:
+  - &mac      age1rt2qwgtvhzqdcrezecckqt7tupnhux6pcr2jk3w2x9y2rvxe0saqfdz9uq
+  - &recovery age1kxcru37yu56n3f6v4ekesx9g2cesl3e2xh9sq38f7ydulszf44fstxvjlv
+
+creation_rules:
+  - path_regex: secrets/.*\.yaml$
+    key_groups:
+      - age:
+          - *mac
+          - *recovery
