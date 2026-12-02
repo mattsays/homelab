@@ -54,16 +54,5 @@
       lifecycle = "ephemeral";
     };
 
-    spoolman = {
-      vmid = 200;
-      ip = "10.0.46.200";
-      cores = 1;
-      memory = 512; # MiB
-      diskSize = "8G";
-      domain = "spools.puccia.org";
-      # ephemeral: no data worth keeping, may be rebuilt from scratch.
-      # persistent: the reconciler must never destroy it (prevent_destroy).
-      lifecycle = "ephemeral";
-    };
   };
 }
