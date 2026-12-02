@@ -6,7 +6,7 @@
 {
   # Bootstrap image: built once from nixosConfigurations.base and uploaded to
   # /var/lib/vz/template/cache/ on the node.
-  template = "local:vztmpl/nixos-image-lxc-proxmox-26.05.20261129.9aa1957-x86_64-linux.tar.xz";
+  template = "local:vztmpl/nixos-image-lxc-proxmox-26.11.20261201.3fa8acb-x86_64-linux.tar.xz";
 
   hosts = {
     caddy = {
