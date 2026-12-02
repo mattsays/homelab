@@ -17,8 +17,8 @@ sops secrets/homelab.yaml             # edit in place, re-encrypted on save
 | `cloudflare_acme` | caddy, ACME DNS-01 | CT 201 `/var/lib/acme/cloudflare.env` |
 | `cloudflare_ddns` | ddns | CT 202 `/var/lib/secrets/cloudflare-ddns.env` |
 
-`secrets.nix` is the table of targets: which key, into which file, with which
-owner and mode, and which units to restart. It is read by the deploy app, which
+`hosts/<name>/secrets.nix` is the table of targets for that host: which key,
+into which file, with which owner and mode, and which units to restart. It is read by the deploy app, which
 writes a file **only when its content changes** — a deploy must not bounce a
 service for a token that did not move.
 
@@ -40,7 +40,7 @@ recipient. The store is readable again and re-encrypted for the new machine.
 ## Adding a secret
 
 1. `sops secrets/homelab.yaml` and add the entry.
-2. Declare the target in `secrets.nix`.
+2. Declare the target in `hosts/<name>/secrets.nix`.
 3. `nix run .#deploy -- <host>`. The app writes the file and restarts the units.
 
 Nothing else: no key on the host, no file to copy by hand.
