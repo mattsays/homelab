@@ -51,8 +51,9 @@
       # Consumed by tofu/ (generated tfvars) and by the docs.
       inherit topology;
 
-      # Where each secret goes; the values are encrypted in secrets/.
-      secrets = import ./secrets.nix;
+      # Where each secret goes, collected from hosts/<name>/secrets.nix.
+      # The values are encrypted in secrets/homelab.yaml.
+      secrets = import ./lib/secrets.nix { inherit lib topology; };
 
       nixosConfigurations = lib.mapAttrs mkHost topology.hosts // {
         # Bootstrap image: NixOS + sshd + the key, no service. Built once,
