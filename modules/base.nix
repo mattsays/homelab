@@ -1,5 +1,5 @@
 # Configuration shared by every NixOS container.
-{ config, pkgs, modulesPath, ... }:
+{ config, lib, pkgs, modulesPath, ... }:
 {
   # The Proxmox LXC profile is opt-in in nixpkgs: it is not in module-list.
   imports = [ (modulesPath + "/virtualisation/proxmox-lxc.nix") ];
@@ -64,7 +64,26 @@
   # token file exists, so a host without the secret is not a failing service.
   # The universal token, decrypted by the host itself: one file, readable by
   # every container plus the deployer.
-  sops.secrets."beszel_token".sopsFile = ../secrets/beszel-token.yaml;
+  sops.secrets."beszel_token" = {
+    sopsFile = ../secrets/beszel-token.yaml;
+    owner = "beszel-agent";
+    group = "beszel-agent";
+    mode = "0400";
+  };
+
+  # The hub's public key: the token says who may register, the key says who
+  # they are talking to.
+  sops.secrets."beszel_key" = {
+    sopsFile = ../secrets/beszel-token.yaml;
+    owner = "beszel-agent";
+    group = "beszel-agent";
+    mode = "0400";
+  };
+
+  # The module sets DynamicUser, which replaces the static beszel-agent user
+  # and makes the secret unreadable for the service. The static user is what
+  # the secrets are owned by.
+  systemd.services.beszel-agent.serviceConfig.DynamicUser = lib.mkForce false;
 
   services.beszel.agent = {
     enable = true;
@@ -73,6 +92,8 @@
       # 0.21 knows how to read the token from a file, so it never lands in the
       # world-readable environment.
       TOKEN_FILE = config.sops.secrets."beszel_token".path;
+      # KEY wants the key inline; KEY_FILE takes the path to it.
+      KEY_FILE = config.sops.secrets."beszel_key".path;
     };
     openFirewall = false; # outbound websocket only
   };

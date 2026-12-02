@@ -19,6 +19,7 @@ sops secrets/homelab.yaml             # edit in place, re-encrypted on save
 | `secrets/homelab.yaml` | the Mac + recovery | `proxmox_token`, used by the deploy app |
 | `secrets/hostkeys.yaml` | the Mac + recovery | one age key per VMID |
 | `hosts/<svc>/secrets.yaml` | that VMID + the Mac + recovery | the service's own values |
+| `secrets/beszel-token.yaml` | every VMID + the Mac + recovery | the agent token and the hub's public key |
 
 The per-service file lands in the service's own module, not in a central table:
 
