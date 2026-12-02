@@ -1,3 +1,0 @@
-[submodule "ansible/vaultwarden/vaultwarden-backup"]
-	path = ansible/vaultwarden/vaultwarden-backup
-	url = https://github.com/jjlin/vaultwarden-backup.git
