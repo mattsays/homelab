@@ -4,7 +4,7 @@
   inputs = {
     # Hosts run a released branch, not unstable: a container that rebuilds
     # itself must not move under our feet. Bump this one line to move the fleet.
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     deploy-rs = {
       url = "github:serokell/deploy-rs";
