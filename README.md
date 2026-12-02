@@ -86,7 +86,7 @@ The two keys a human must keep are the Mac's age key and an offline recovery
 key. If both are lost, the encrypted files stay encrypted: that is documented,
 with the scope each token needs to be reissued.
 
-See [docs/06-credentials.md](docs/06-credentials.md).
+See [docs/secrets.md](docs/secrets.md).
 
 ## Versions
 
@@ -99,7 +99,6 @@ with a snapshot of the containers that hold state.
 
 | | |
 | --- | --- |
-| [01-migration-roadmap.md](docs/01-migration-roadmap.md) | how the move away from Ansible was planned |
-| [02-container-workflow.md](docs/02-container-workflow.md) | what a container is made of |
-| [04-caddy.md](docs/04-caddy.md) | the proxy and the route format |
-| [06-credentials.md](docs/06-credentials.md) | the secrets model and how to reissue a token |
+| [operations.md](docs/operations.md) | the commands, the two artifacts, and what breaks |
+| [caddy.md](docs/caddy.md) | the proxy and the route format |
+| [secrets.md](docs/secrets.md) | the store, the keys, how to reissue a token |

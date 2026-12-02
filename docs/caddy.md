@@ -1,0 +1,63 @@
+# Caddy
+
+One proxy, declared once. The routes live next to the services.
+
+| Where | What |
+| --- | --- |
+| `hosts/caddy/default.nix` | the **policy**: TLS, trusted proxies, log format, firewall |
+| `hosts/<svc>/routes.nix` | the **routing**, pure data |
+| `lib/routes.nix` | collects every `routes.nix` over `topology.hosts` |
+
+A service that ships a `routes.nix` is picked up without editing caddy; one
+without it (a container that only serves on the LAN) contributes nothing.
+
+## A route
+
+A bare string is the common case:
+
+```nix
+{
+  "spools.puccia.org" = "10.0.46.200:7912";
+}
+```
+
+An attrset when the route needs more:
+
+| Field | Goes | Use |
+| --- | --- | --- |
+| `upstream` | after `reverse_proxy` | the destination |
+| `proxyOptions` | inside the `reverse_proxy` block | `transport`, headers, timeouts |
+| `vhostOptions` | before it | `redir`, `encode`, `basic_auth` |
+
+```nix
+# HTTPS upstream with a self-signed certificate
+"pve.puccia.org" = {
+  upstream = "https://10.0.46.1:8006";
+  proxyOptions = ''
+    transport http {
+      tls_insecure_skip_verify
+    }
+  '';
+};
+```
+
+The **policy** stays central: `tls` and the access log are added for every
+vhost, whatever the route says.
+
+## TLS
+
+One wildcard certificate for `*.puccia.org` through ACME **DNS-01** on
+Cloudflare — there is no public HTTP endpoint, so the HTTP challenge is not
+available. The token is a sops secret, written to `/var/lib/acme/cloudflare.env`
+at activation.
+
+## Legacy routes
+
+The routes of services that are not NixOS hosts yet live in
+`hosts/caddy/routes.nix` and point at the old containers. Three of them
+(`pbs`, `pvebackups`, `muos`) need a WireGuard tunnel and a tailnet that live in
+the old proxy: they are chained through `10.0.46.121` with
+`tls_server_name {http.request.host}`, because Caddy would otherwise send the
+upstream address as SNI and the old proxy picks its vhost by SNI.
+
+Remove them, and the old container, once the new proxy owns those links.
