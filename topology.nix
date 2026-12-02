@@ -44,6 +44,18 @@
       lifecycle = "persistent";
     };
 
+    vaultwarden = {
+      vmid = 205;
+      ip = "10.0.46.205";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      # temporary: becomes vw.puccia.org when the old instance is retired
+      domain = "vw2.puccia.org";
+      # holds the vault database: never destroy
+      lifecycle = "persistent";
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";
