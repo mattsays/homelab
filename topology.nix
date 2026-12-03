@@ -56,6 +56,17 @@
       lifecycle = "persistent";
     };
 
+    ntfy = {
+      vmid = 206;
+      ip = "10.0.46.206";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "ntfy.puccia.org";
+      # holds user.db: the users, their tokens and the topic ACLs
+      lifecycle = "persistent";
+    };
+
     searxng = {
       vmid = 207;
       ip = "10.0.46.207";

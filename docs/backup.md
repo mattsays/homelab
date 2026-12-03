@@ -5,13 +5,20 @@
 | Service | What | Where | When |
 | --- | --- | --- | --- |
 | `vaultwarden` | consistent SQLite copy, `attachments/`, `sends/`, `rsa_key.pem` | `puccia-vaultwarden` on Backblaze B2 | daily at 00:00, retention 7d / 4w / 6m |
+| `ntfy` | consistent copy of `user.db`: users, tokens, topic ACLs | **not yet**: needs its own bucket and key | — |
 
 Everything else is rebuilt by `nix run`: the containers are disposable, the
 data above is not.
 
 Nothing else needs saving — `beszel` history is not worth keeping, `caddy`
-renews its certificates, `dns` and `ddns` are generated, `ntfy` only caches
-messages and `searxng` regenerates its settings at every boot.
+renews its certificates, `dns` and `ddns` are generated, `searxng` regenerates
+its settings at every boot.
+
+`ntfy` is the exception among the small services: the message cache really is
+disposable, but `user.db` holds the two accounts, their tokens and the topic
+permissions. Losing it means re-inviting users and reissuing every token a phone
+or a script uses. It gets the same treatment as `vaultwarden` (`.backup` of the
+database, restic to a dedicated bucket) as soon as that bucket exists.
 
 ## How a backup is made
 

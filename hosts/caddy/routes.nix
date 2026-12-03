@@ -30,7 +30,6 @@
   "lan.puccia.org" = "10.0.46.110:8840";
   "fast.puccia.org" = "10.0.46.111:5216";
   "metrics.puccia.org" = "10.0.46.107:3000";
-  "ntfy.puccia.org" = "10.0.46.103";
   "smart.puccia.org" = "10.0.46.118:8080";
   "nut.puccia.org" = "10.0.46.135:3000";
 
