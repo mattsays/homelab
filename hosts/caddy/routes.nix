@@ -10,10 +10,9 @@
 
   # Infrastructure
   "pve.puccia.org" = {
-    upstream = "https://10.0.46.1:8006";
+    upstream = "10.0.46.1:8006";
     proxyOptions = ''
       transport http {
-        tls_server_name {http.request.host}
         tls_insecure_skip_verify
       }
     '';
@@ -31,7 +30,6 @@
   "lan.puccia.org" = "10.0.46.110:8840";
   "fast.puccia.org" = "10.0.46.111:5216";
   "metrics.puccia.org" = "10.0.46.107:3000";
-  "vw.puccia.org" = "10.0.46.117:8000";
   "ntfy.puccia.org" = "10.0.46.103";
   "smart.puccia.org" = "10.0.46.118:8080";
   "nut.puccia.org" = "10.0.46.135:3000";
@@ -86,30 +84,17 @@
   # CT 121; muos needs a tailnet, and CT 121 is on Tailscale.
   # Remove these three once the new proxy owns those links.
   "pbs.puccia.org" = {
-    upstream = "https://10.0.46.121:443";
+    upstream = "10.0.0.8:8007";
     proxyOptions = ''
       transport http {
-        # The old proxy picks the vhost by SNI, and the upstream here is an IP:
-        # without this the handshake has no matching certificate.
-        tls_server_name {http.request.host}
         tls_insecure_skip_verify
       }
     '';
   };
   "pvebackups.puccia.org" = {
-    upstream = "https://10.0.46.121:443";
+    upstream = "10.0.0.8:8007";
     proxyOptions = ''
       transport http {
-        tls_server_name {http.request.host}
-        tls_insecure_skip_verify
-      }
-    '';
-  };
-  "muos.puccia.org" = {
-    upstream = "https://10.0.46.121:443";
-    proxyOptions = ''
-      transport http {
-        tls_server_name {http.request.host}
         tls_insecure_skip_verify
       }
     '';

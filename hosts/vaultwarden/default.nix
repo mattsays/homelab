@@ -2,7 +2,7 @@
 {
   services.vaultwarden = {
     enable = true;
-    domain = "vw2.puccia.org";
+    domain = "vw.puccia.org";
 
     # ADMIN_TOKEN, written by sops-nix: the admin panel stays reachable but the
     # token is not in the store.
