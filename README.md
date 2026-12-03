@@ -108,4 +108,5 @@ with a snapshot of the containers that hold state.
 | [operations.md](docs/operations.md) | the commands, the two artifacts, and what breaks |
 | [caddy.md](docs/caddy.md) | the proxy and the route format |
 | [secrets.md](docs/secrets.md) | the store, the keys, how to reissue a token |
+| [identity.md](docs/identity.md) | Kanidm: accounts, invitations, groups |
 | [backup.md](docs/backup.md) | what is saved and how to restore it |
