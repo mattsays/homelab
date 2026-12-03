@@ -66,3 +66,21 @@ pct snapshot <vmid> before-<what>
 
 The base image and the flake both live in git, so the other rollback is
 `git revert` and deploy again.
+
+## The scrutiny collector
+
+The hub is a container, the collector is not: SMART needs the disks, and an
+unprivileged container cannot see them. The Proxmox node runs it from cron,
+against `/opt/scrutiny/bin`:
+
+```
+0 0 * * * /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 run \
+  --api-endpoint "http://10.0.46.209:8080"
+```
+
+The binary and the hub must be the same version. A mismatch does not fail
+loudly: the collector uploads devices and the hub answers "device has no
+scrutiny UUID; skipping registration", leaving the UI empty. After upgrading
+`services.scrutiny`, replace the binary on the node with the matching release.
+
+This is the one piece of the fleet that is not in the repository.

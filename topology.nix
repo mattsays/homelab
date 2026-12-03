@@ -89,6 +89,29 @@
       lifecycle = "persistent";
     };
 
+    scrutiny = {
+      vmid = 209;
+      ip = "10.0.46.209";
+      cores = 2;
+      # the hub plus its local InfluxDB
+      memory = 1024;
+      diskSize = "8G";
+      domain = "smart.puccia.org";
+      # holds the SMART history database (SQLite)
+      lifecycle = "persistent";
+    };
+
+    myspeed = {
+      vmid = 210;
+      ip = "10.0.46.210";
+      cores = 1;
+      memory = 1024;
+      diskSize = "8G";
+      domain = "fast.puccia.org";
+      # holds the speed test history database
+      lifecycle = "persistent";
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";

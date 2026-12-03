@@ -28,9 +28,7 @@
   "ldap.puccia.org" = "10.0.46.100:17170";
   "wg.puccia.org" = "10.0.46.120:10086";
   "lan.puccia.org" = "10.0.46.110:8840";
-  "fast.puccia.org" = "10.0.46.111:5216";
   "metrics.puccia.org" = "10.0.46.107:3000";
-  "smart.puccia.org" = "10.0.46.118:8080";
   "nut.puccia.org" = "10.0.46.135:3000";
 
   # Media
