@@ -40,8 +40,9 @@ in
   # host). glibc alone does not follow the CNAME answers, resolved does.
   services.dnsmasq = {
     enable = true;
-    # Leave /etc/resolv.conf to resolved; dnsmasq only serves port 53.
-    resolveLocalQueries = false;
+    # resolved still owns /etc/resolv.conf; dnsmasq adds itself to it, so this
+    # container resolves through its own instance instead of over the network.
+    resolveLocalQueries = true;
 
     settings = {
       # Upstream for everything outside puccia.org.
