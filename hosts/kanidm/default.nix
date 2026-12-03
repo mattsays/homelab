@@ -37,6 +37,13 @@
       };
     };
 
+    # The CLI is the only administration surface this version has: the web UI
+    # is the end-user portal. The package also gives /etc/kanidm/config.
+    client = {
+      enable = true;
+      settings.uri = "https://id.puccia.org";
+    };
+
     provision = {
       enable = true;
       adminPasswordFile = config.sops.secrets."kanidm_admin_pass".path;
