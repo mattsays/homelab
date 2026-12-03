@@ -25,6 +25,7 @@
     '';
   };
   "pocketid.puccia.org" = "10.0.46.104:1411";
+  "ldap.puccia.org" = "10.0.46.100:17170";
   "wg.puccia.org" = "10.0.46.120:10086";
   "lan.puccia.org" = "10.0.46.110:8840";
   "metrics.puccia.org" = "10.0.46.107:3000";

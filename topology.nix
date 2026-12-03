@@ -112,17 +112,6 @@
       lifecycle = "persistent";
     };
 
-    lldap = {
-      vmid = 211;
-      ip = "10.0.46.211";
-      cores = 1;
-      memory = 512;
-      diskSize = "8G";
-      domain = "ldap.puccia.org";
-      # holds users, groups and the private key material
-      lifecycle = "persistent";
-    };
-
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";
