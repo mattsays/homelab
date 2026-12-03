@@ -77,7 +77,6 @@
   };
   "dec.puccia.org" = "10.0.46.141:11434";
   "code.puccia.org" = "10.0.46.140:3000";
-  "search.puccia.org" = "10.0.46.142:8888";
 
   # Temporary: chained through the old caddy, .121, which has the links this
   # proxy lacks. pbs and pvebackups need the WireGuard tunnel that lives inside

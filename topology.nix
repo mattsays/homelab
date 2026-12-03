@@ -56,6 +56,17 @@
       lifecycle = "persistent";
     };
 
+    searxng = {
+      vmid = 207;
+      ip = "10.0.46.207";
+      cores = 1;
+      memory = 1024;
+      diskSize = "8G";
+      domain = "search.puccia.org";
+      # settings are generated, the cache is disposable: nothing to keep
+      lifecycle = "ephemeral";
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";

@@ -10,7 +10,8 @@ Everything else is rebuilt by `nix run`: the containers are disposable, the
 data above is not.
 
 Nothing else needs saving — `beszel` history is not worth keeping, `caddy`
-renews its certificates, `dns` and `ddns` are generated.
+renews its certificates, `dns` and `ddns` are generated, `ntfy` only caches
+messages and `searxng` regenerates its settings at every boot.
 
 ## How a backup is made
 

@@ -41,11 +41,12 @@ deploy-rs activates the same closure, which is a no-op too.
 
 | VMID | Host | Address | What |
 | --- | --- | --- | --- |
-| 200 | `spoolman` | `10.0.46.200` | filament spool inventory |
 | 201 | `caddy` | `10.0.46.201` | the proxy, `net.puccia.org` |
 | 202 | `ddns` | `10.0.46.202` | keeps the public Cloudflare record current |
 | 203 | `beszel` | `10.0.46.203` | monitoring hub |
 | 204 | `dns` | `10.0.46.204` | internal DNS for the lab |
+| 205 | `vaultwarden` | `10.0.46.205` | password manager |
+| 207 | `searxng` | `10.0.46.207` | meta search (JSON for `dsh-free-search`) |
 
 ## Adding a service
 

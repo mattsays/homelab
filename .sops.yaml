@@ -19,12 +19,13 @@ keys:
   - &host203 age1n3dcesj5ptw2rpp86dk4genf0slsyzes0mdlut9l63muwdcgp4ts3cqut7
   - &host204 age1dfeq6c4jflzjqceh6m0q6pgpueske43x9qufjfxfwp972ct8gensynl6vf
   - &host205 age1j9faa4vdxaryr0s693m8hp82mhq0guajmgdxles5a529yyrr4u2su7d9hu
+  - &host207 age1vzcpnkj4d7ls4w4kf2jwdu85gg0ggcdcqty7jz6phgp3aath0pcqydhpm3
 
 creation_rules:
   # One token for every agent: readable by every container, plus the deployer.
   - path_regex: secrets/beszel-token\.yaml$
     key_groups:
-      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205]
+      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205, *host207]
 
   # bootstrap material and anything only the deployer needs
   - path_regex: secrets/.*\.yaml$
@@ -44,3 +45,6 @@ creation_rules:
   - path_regex: hosts/beszel/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host203]
+  - path_regex: hosts/searxng/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host207]
