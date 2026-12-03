@@ -23,13 +23,14 @@ keys:
   - &host208 age1m5cecg2s7dt3t3v5ts6f2rz2z5nkdmwu3ua30ny4s7ahx7vc9drs75cnz8
   - &host209 age1flg25wg4mj3e79qldkn6s4ldh3y2n5cf9j4jf82fxqhmufd94ftsdndf3l
   - &host210 age10dygen8xk3l8sqsshcr4d4z90tdjw2cnf0u5gke0tq6e6jceasaspszavw
+  - &host211 age1rcv7z98cls55da7nj7ht4fmpqktw3ufc4jkfngcj0r5tl3qvdgjq69lmqf
   - &host207 age1vzcpnkj4d7ls4w4kf2jwdu85gg0ggcdcqty7jz6phgp3aath0pcqydhpm3
 
 creation_rules:
   # One token for every agent: readable by every container, plus the deployer.
   - path_regex: secrets/beszel-token\.yaml$
     key_groups:
-      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205, *host206, *host207, *host208, *host209, *host210]
+      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205, *host206, *host207, *host208, *host209, *host210, *host211]
 
   # bootstrap material and anything only the deployer needs
   - path_regex: secrets/.*\.yaml$
@@ -55,3 +56,6 @@ creation_rules:
   - path_regex: hosts/homebox/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host208]
+  - path_regex: hosts/lldap/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host211]
