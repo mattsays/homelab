@@ -41,8 +41,10 @@ An attrset when the route needs more:
 };
 ```
 
-The **policy** stays central: `tls` and the access log are added for every
-vhost, whatever the route says.
+The **policy** stays central: `tls` is added for every vhost, whatever the
+route says. Access logs are off on purpose (`logFormat = null`): the
+module would otherwise write one file per hostname, and nothing reads
+them. Caddy's own errors still reach the journal at level ERROR.
 
 ## TLS
 

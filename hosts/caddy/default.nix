@@ -1,6 +1,6 @@
 # Central reverse proxy.
 #
-# Policy lives here, once: TLS, headers, logging, trusted proxies.
+# Policy lives here, once: TLS, headers, trusted proxies.
 # Routing lives next to each service, in hosts/<svc>/routes.nix, and is
 # collected below at evaluation time. Adding a hostname to a service therefore
 # touches only that service's directory.
@@ -37,6 +37,13 @@ in
       {
         # One wildcard certificate for the whole domain, renewed by ACME.
         useACMEHost = "puccia.org";
+
+        # No access logs: the module's default would write
+        # /var/log/caddy/access-<name>.log for every vhost. The lab is private
+        # and the journal still carries Caddy's own errors (globalConfig sets
+        # level ERROR).
+        logFormat = null;
+
         extraConfig = lib.concatStringsSep "\n" (
           lib.optional (r ? vhostOptions) r.vhostOptions
           ++ [ "reverse_proxy ${r.upstream}" ]
