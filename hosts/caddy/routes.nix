@@ -61,8 +61,6 @@
   "romm.puccia.org" = "10.0.46.127";
   "grocy.puccia.org" = "10.0.46.129:9283";
   "resume.puccia.org" = "10.0.46.131:3000";
-  "inventory.puccia.org" = "10.0.46.133:3100";
-  "home.puccia.org" = "10.0.46.133:3100";
   "plants.puccia.org" = "10.0.46.102:3000";
   "plantsapi.puccia.org" = "10.0.46.102:8080";
   "firefox.puccia.org" = "10.0.46.109:5800";

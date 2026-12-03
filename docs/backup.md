@@ -5,7 +5,6 @@
 | Service | What | Where | When |
 | --- | --- | --- | --- |
 | `vaultwarden` | consistent SQLite copy, `attachments/`, `sends/`, `rsa_key.pem` | `puccia-vaultwarden` on Backblaze B2 | daily at 00:00, retention 7d / 4w / 6m |
-| `ntfy` | consistent copy of `user.db`: users, tokens, topic ACLs | **not yet**: needs its own bucket and key | — |
 
 Everything else is rebuilt by `nix run`: the containers are disposable, the
 data above is not.
@@ -14,11 +13,11 @@ Nothing else needs saving — `beszel` history is not worth keeping, `caddy`
 renews its certificates, `dns` and `ddns` are generated, `searxng` regenerates
 its settings at every boot.
 
-`ntfy` is the exception among the small services: the message cache really is
-disposable, but `user.db` holds the two accounts, their tokens and the topic
-permissions. Losing it means re-inviting users and reissuing every token a phone
-or a script uses. It gets the same treatment as `vaultwarden` (`.backup` of the
-database, restic to a dedicated bucket) as soon as that bucket exists.
+The containers themselves are covered by the nightly PBS backup, which saves
+their root filesystem: that includes `/var/lib/homebox` (inventory and photos)
+and `/var/lib/ntfy-sh` (users, tokens, topic permissions), so those two do not
+need a restic repository of their own. `vaultwarden` keeps its B2 copy because
+it must survive the loss of the whole node, not just of a container.
 
 ## How a backup is made
 

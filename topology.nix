@@ -78,6 +78,17 @@
       lifecycle = "ephemeral";
     };
 
+    homebox = {
+      vmid = 208;
+      ip = "10.0.46.208";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "inventory.puccia.org";
+      # holds the inventory database and the item photos
+      lifecycle = "persistent";
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";

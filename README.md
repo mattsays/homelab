@@ -48,6 +48,7 @@ deploy-rs activates the same closure, which is a no-op too.
 | 205 | `vaultwarden` | `10.0.46.205` | password manager |
 | 206 | `ntfy` | `10.0.46.206` | push notifications |
 | 207 | `searxng` | `10.0.46.207` | meta search (JSON for `dsh-free-search`) |
+| 208 | `homebox` | `10.0.46.208` | home inventory |
 
 ## Adding a service
 
