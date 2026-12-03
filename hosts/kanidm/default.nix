@@ -2,9 +2,9 @@
 # place. It is meant to replace both LLDAP and PocketID, which keep running
 # until every client has been re-registered here.
 #
-# Kanidm serves HTTPS itself; in this container that certificate is self-signed
-# and only covers the hop from Caddy, which terminates the wildcard certificate
-# for id.puccia.org. The origin/domain must match the public name: WebAuthn and
+# Kanidm serves HTTPS itself, with a certificate of its own issued through
+# Cloudflare DNS-01 (the same account the proxy uses); Caddy forwards to it and
+# keeps the public name. The origin/domain must match that name: WebAuthn and
 # the OIDC issuer are derived from them and cannot be changed later without
 # breaking every registered credential.
 {
@@ -26,8 +26,10 @@
         domain = "id.puccia.org";
         origin = "https://id.puccia.org";
 
-        tls_chain = "/var/lib/kanidm/tls/chain.pem";
-        tls_key = "/var/lib/kanidm/tls/key.pem";
+        # Issued below through Cloudflare DNS-01, the same way the proxy gets
+        # its wildcard. Kanidm reads these files at startup.
+        tls_chain = "/var/lib/acme/id.puccia.org/fullchain.pem";
+        tls_key = "/var/lib/acme/id.puccia.org/key.pem";
 
         # Caddy forwards the client address; without this every request looks
         # like it came from the proxy.
@@ -42,24 +44,71 @@
     };
   };
 
-  # Generated once and kept in the state directory: the proxy does not verify
-  # it, so a self-signed certificate is enough. It has to exist before the unit
-  # starts, not in ExecStartPre: the module bind-mounts the two files into the
-  # service, and systemd resolves those paths when it sets up the namespace.
-  # 3650 days because nothing renews it.
-  system.activationScripts.kanidm-tls = {
-    deps = [ "users" ];
-    text = ''
-      install -d -m 0700 -o kanidm -g kanidm /var/lib/kanidm/tls
-      if [ ! -s /var/lib/kanidm/tls/chain.pem ]; then
-        ${pkgs.openssl}/bin/openssl req -x509 -nodes -newkey ec \
-          -pkeyopt ec_paramgen_curve:prime256v1 -days 3650 \
-          -subj "/CN=id.puccia.org" \
-          -keyout /var/lib/kanidm/tls/key.pem -out /var/lib/kanidm/tls/chain.pem
-        chown kanidm:kanidm /var/lib/kanidm/tls/key.pem /var/lib/kanidm/tls/chain.pem
-        chmod 0400 /var/lib/kanidm/tls/key.pem /var/lib/kanidm/tls/chain.pem
-      fi
-    '';
+  security.acme = {
+    acceptTerms = true;
+    defaults.email = "certs@puccia.org";
+    certs."id.puccia.org" = {
+      domain = "id.puccia.org";
+      dnsProvider = "cloudflare";
+      environmentFile = "/var/lib/acme/cloudflare.env";
+      # The server runs as this user and must be able to read key.pem.
+      group = "kanidm";
+      # lego discovers the zone through the SOA record; this container asks
+      # dnsmasq, which is authoritative for puccia.org but has no SOA, and the
+      # lookup lands on "org". Ask Cloudflare's resolver instead.
+      dnsResolver = "1.1.1.1:53";
+      # The authoritative check asks for the zone's NS, and inside the lab the
+      # answer is our own dnsmasq (dns.puccia.org), which the public
+      # nameservers do not know. Let the CA do its own validation.
+      dnsAuthoritativePropagationCheck = false;
+      # A renewed certificate is only picked up when the server restarts.
+      reloadServices = [ "kanidm.service" ];
+    };
+  };
+
+  sops.secrets."cloudflare_acme" = {
+    sopsFile = ./secrets.yaml;
+    key = "cloudflare_acme";
+  };
+
+  sops.templates."acme.env" = {
+    content = "CLOUDFLARE_DNS_API_TOKEN=${config.sops.placeholder."cloudflare_acme"}\n";
+    path = "/var/lib/acme/cloudflare.env";
+    owner = "root";
+    group = "acme";
+    mode = "0440";
+    restartUnits = [ "acme-id.puccia.org.service" ];
+  };
+
+  # lego finds the Cloudflare zone by asking for the SOA of id.puccia.org. Inside
+  # the lab that question reaches dnsmasq, which is authoritative for
+  # puccia.org but has no SOA, so the walk goes up to "org" and lego looks for a
+  # zone called "org". Give the ACME unit a public resolver of its own instead
+  # of changing what the whole lab resolves.
+  environment.etc."resolv-lego.conf".text = ''
+    nameserver 1.1.1.1
+    nameserver 9.9.9.9
+  '';
+
+  systemd.services."acme-order-renew-id.puccia.org".serviceConfig.BindReadOnlyPaths = lib.mkAfter [
+    "/etc/resolv-lego.conf:/etc/resolv.conf"
+  ];
+
+  # The module bind-mounts the two certificate files into the unit, and systemd
+  # resolves those paths when it sets up the namespace: the certificate has to
+  # exist before the server starts, so the ACME service goes first.
+  systemd.services.kanidm = {
+    # acme-<name> only lays down a self-signed placeholder; the real order is
+    # acme-order-renew-<name>. Wait for both, or the server starts with the
+    # placeholder and Caddy refuses to trust it.
+    wants = [
+      "acme-id.puccia.org.service"
+      "acme-order-renew-id.puccia.org.service"
+    ];
+    after = lib.mkAfter [
+      "acme-id.puccia.org.service"
+      "acme-order-renew-id.puccia.org.service"
+    ];
   };
 
   sops.secrets."kanidm_admin_pass" = {

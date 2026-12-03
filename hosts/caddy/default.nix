@@ -64,8 +64,22 @@ in
       dnsProvider = "cloudflare";
       environmentFile = "/var/lib/acme/cloudflare.env";
       group = "caddy";
+      # Same reason as the identity provider: the zone's NS is our own dnsmasq.
+      dnsAuthoritativePropagationCheck = false;
     };
   };
+
+  # Same reason as the identity provider: lego looks for the zone through a SOA
+  # query, and our dnsmasq has no SOA for puccia.org. The renewal runs with a
+  # public resolver instead of the lab's.
+  environment.etc."resolv-lego.conf".text = ''
+    nameserver 1.1.1.1
+    nameserver 9.9.9.9
+  '';
+
+  systemd.services."acme-order-renew-puccia.org".serviceConfig.BindReadOnlyPaths = lib.mkAfter [
+    "/etc/resolv-lego.conf:/etc/resolv.conf"
+  ];
 
   networking.firewall.allowedTCPPorts = [
     80
