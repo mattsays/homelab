@@ -41,6 +41,12 @@
       enable = true;
       adminPasswordFile = config.sops.secrets."kanidm_admin_pass".path;
       idmAdminPasswordFile = config.sops.secrets."kanidm_idm_admin_pass".path;
+
+      # The people that were in lldap. Its groups are not carried over: the
+      # lldap_* ones are that server's internals and pocketid.admin will not
+      # outlive PocketID. Passwords cannot be imported either: everybody gets a
+      # credential reset from the admin UI and enrols a passkey there.
+      # redacted: this block is a sops secret now
     };
   };
 
