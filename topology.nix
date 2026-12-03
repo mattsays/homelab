@@ -112,6 +112,17 @@
       lifecycle = "persistent";
     };
 
+    kanidm = {
+      vmid = 212;
+      ip = "10.0.46.212";
+      cores = 1;
+      memory = 1024;
+      diskSize = "8G";
+      domain = "id.puccia.org";
+      # holds the identities, the webauthn credentials and the OIDC clients
+      lifecycle = "persistent";
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";

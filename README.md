@@ -51,6 +51,7 @@ deploy-rs activates the same closure, which is a no-op too.
 | 208 | `homebox` | `10.0.46.208` | home inventory |
 | 209 | `scrutiny` | `10.0.46.209` | disk SMART history |
 | 210 | `myspeed` | `10.0.46.210` | speed test history |
+| 212 | `kanidm` | `10.0.46.212` | identity provider (OIDC, LDAP) |
 
 ## Adding a service
 
