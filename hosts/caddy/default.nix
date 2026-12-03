@@ -65,6 +65,35 @@ in
     443
   ];
 
+  # The PBS link, copied from the old proxy (CT 121): the overlay address,
+  # the peer and the keepalive were in its /etc/wireguard/wg0.conf. Without
+  # this interface pbs.puccia.org has no route to 10.0.0.8 and returns 502.
+  sops.secrets."wg_private_key" = {
+    sopsFile = ./secrets.yaml;
+    key = "wg_private_key";
+  };
+
+  networking.wireguard.interfaces.wg0 = {
+    ips = [ "10.0.0.7/32" ];
+    mtu = 1420;
+    privateKeyFile = config.sops.secrets."wg_private_key".path;
+
+    peers = [
+      {
+        publicKey = "RlOW6WoAFLwp58XkCkgya8UlPGlVdCLLhoTbSGP/cgA=";
+        allowedIPs = [ "10.0.0.0/24" ];
+        endpoint = "10.0.46.120:51820";
+        # The link is idle most of the time; without this the NAT entry on the
+        # peers in front of the WireGuard container expires.
+        persistentKeepalive = 21;
+      }
+    ];
+  };
+
+  # Caddy can start before the tunnel exists; it only matters the moment a
+  # request for a PBS name arrives, but ordering avoids a 502 at boot.
+  systemd.services.caddy.after = [ "wireguard-wg0.service" ];
+
   # Encrypted in hosts/caddy/secrets.yaml for this VMID's key: the container
   # decrypts it at activation, through the key the deploy writes.
   sops.secrets."cloudflare_acme".sopsFile = ./secrets.yaml;

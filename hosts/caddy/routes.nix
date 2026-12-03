@@ -75,10 +75,10 @@
   "dec.puccia.org" = "10.0.46.141:11434";
   "code.puccia.org" = "10.0.46.140:3000";
 
-  # Temporary: chained through the old caddy, .121, which has the links this
-  # proxy lacks. pbs and pvebackups need the WireGuard tunnel that lives inside
-  # CT 121; muos needs a tailnet, and CT 121 is on Tailscale.
-  # Remove these three once the new proxy owns those links.
+  # PBS, over the WireGuard interface this host now owns (see
+  # hosts/caddy/default.nix): the same overlay address and peer the old proxy
+  # carried in /etc/wireguard/wg0.conf. The certificate on the PBS side is
+  # self-signed, so it is not verified here.
   "pbs.puccia.org" = {
     upstream = "10.0.0.8:8007";
     proxyOptions = ''

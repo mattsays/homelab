@@ -54,10 +54,10 @@ at activation.
 ## Legacy routes
 
 The routes of services that are not NixOS hosts yet live in
-`hosts/caddy/routes.nix` and point at the old containers. Three of them
-(`pbs`, `pvebackups`, `muos`) need a WireGuard tunnel and a tailnet that live in
-the old proxy: they are chained through `10.0.46.121` with
-`tls_server_name {http.request.host}`, because Caddy would otherwise send the
-upstream address as SNI and the old proxy picks its vhost by SNI.
+`hosts/caddy/routes.nix` and point at the old containers.
 
-Remove them, and the old container, once the new proxy owns those links.
+`pbs` and `pvebackups` are the exception: their upstream is on the overlay
+network, and the proxy reaches it through the WireGuard interface declared in
+`hosts/caddy/default.nix` — the same address (`10.0.0.7`), peer and keepalive
+the old container carried. That is why the old proxy is no longer needed for
+them.
