@@ -127,8 +127,10 @@
             secret() {
               SOPS_AGE_KEY_FILE="$sops_key" sops -d --extract "[\"$1\"]" "$root/secrets/homelab.yaml"
             }
-            TF_VAR_proxmox_token="$(secret proxmox_token)"
-            export TF_VAR_proxmox_token
+            # root@pam password: the device passthrough for the tailscale
+            # containers is refused to API tokens.
+            TF_VAR_proxmox_password="$(secret proxmox_password)"
+            export TF_VAR_proxmox_password
 
             # An empty plan means nothing is touched: OpenTofu prints
             # "No changes" and returns without asking for confirmation.
