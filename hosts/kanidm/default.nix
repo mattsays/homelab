@@ -70,9 +70,9 @@
 
       systems.oauth2.homebox = {
         displayName = "Homebox";
-        # Kanidm matches the redirect_uri as a descendant of this URL;
-        # Homebox's callback is /api/v1/users/login/oidc/callback.
-        originUrl = "https://home.puccia.org/";
+        # Kanidm compares the redirect_uri exactly against this value: it is
+        # the callback, not the site root.
+        originUrl = "https://home.puccia.org/api/v1/users/login/oidc/callback";
         originLanding = "https://home.puccia.org/";
         basicSecretFile = config.sops.secrets."hbox_oidc_secret".path;
 
