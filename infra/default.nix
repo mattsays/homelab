@@ -6,98 +6,108 @@
 let
   topology = import ../topology.nix;
 
-  mkContainer =
-    name: host:
-    {
-      resource.proxmox_virtual_environment_container.${name} = {
-        node_name = "puccia";
-        vm_id = host.vmid;
-        unprivileged = true;
+  mkContainer = name: host: {
+    resource.proxmox_virtual_environment_container.${name} = {
+      node_name = "puccia";
+      vm_id = host.vmid;
+      unprivileged = true;
 
-        features = [ { nesting = true; } ];
-        cpu = [ { cores = host.cores; } ];
-        memory = [
-          {
-            dedicated = host.memory;
-            # Matches what pct create sets; without it the plan drops swap to 0.
-            swap = host.memory;
-          }
-        ];
+      features = [ { nesting = true; } ];
+      cpu = [ { cores = host.cores; } ];
+      memory = [
+        {
+          dedicated = host.memory;
+          # Matches what pct create sets; without it the plan drops swap to 0.
+          swap = host.memory;
+        }
+      ];
 
-        disk = [
-          {
-            datastore_id = "local-lvm";
-            size = lib.toInt (lib.removeSuffix "G" host.diskSize);
-          }
-        ];
+      disk = [
+        {
+          datastore_id = "local-lvm";
+          size = lib.toInt (lib.removeSuffix "G" host.diskSize);
+        }
+      ];
 
-        operating_system = [
-          {
-            template_file_id = topology.template;
-            # Makes PVE::LXC::Setup::NixOS write the systemd-networkd
-            # configuration; with "unmanaged" the interface stays down.
-            type = "nixos";
-          }
-        ];
+      operating_system = [
+        {
+          template_file_id = topology.template;
+          # Makes PVE::LXC::Setup::NixOS write the systemd-networkd
+          # configuration; with "unmanaged" the interface stays down.
+          type = "nixos";
+        }
+      ];
 
-        initialization = [
-          {
-            hostname = name;
-            dns = [ { servers = [ "10.0.46.101" ]; } ];
-            ip_config = [
-              {
-                ipv4 = [
-                  {
-                    address = "${host.ip}/24";
-                    gateway = "10.0.46.1";
-                  }
-                ];
-              }
-            ];
-          }
-        ];
+      initialization = [
+        {
+          hostname = name;
+          # The internal resolver, derived from topology: a container created
+          # with the dead Pi-hole address only worked because base.nix points
+          # systemd-resolved at the DNS host anyway.
+          dns = [ { servers = [ topology.hosts.dns.ip ]; } ];
+          ip_config = [
+            {
+              ipv4 = [
+                {
+                  address = "${host.ip}/24";
+                  gateway = "10.0.46.1";
+                }
+              ];
+            }
+          ];
+        }
+      ];
 
-        network_interface = [ { name = "eth0"; bridge = "vmbr1"; } ];
+      network_interface = [
+        {
+          name = "eth0";
+          bridge = "vmbr1";
+        }
+      ];
 
-        # PVE's defaults, stated explicitly so the plan does not try to remove
-        # them on an imported container.
-        console = [
-          {
-            enabled = true;
-            type = "tty";
-            tty_count = 2;
-          }
-        ];
+      # PVE's defaults, stated explicitly so the plan does not try to remove
+      # them on an imported container.
+      console = [
+        {
+          enabled = true;
+          type = "tty";
+          tty_count = 2;
+        }
+      ];
 
-        description = "nixos/${name} — ${host.domain} — generated from topology.nix";
-        tags = [ "nixos" "tofu" name ];
+      description = "nixos/${name} — ${host.domain} — generated from topology.nix";
+      tags = [
+        "nixos"
+        "tofu"
+        name
+      ];
 
-        start_on_boot = true;
-        started = true;
-      }
-      // lib.optionalAttrs (host ? startupOrder) {
-        # Boot ordering, relative to the other containers that declare one.
-        startup = [
-          {
-            order = toString host.startupOrder;
-          }
-        ];
-      }
-      // {
-        # Always present, whatever else the host declares: this is the guard
-        # that stops a plan from recreating a container that holds state.
-        lifecycle = [
-          {
-            prevent_destroy = host.lifecycle == "persistent";
+      start_on_boot = true;
+      started = true;
+    }
+    // lib.optionalAttrs (host ? startupOrder) {
+      # Boot ordering, relative to the other containers that declare one.
+      startup = [
+        {
+          order = toString host.startupOrder;
+        }
+      ];
+    }
+    // {
+      # Always present, whatever else the host declares: this is the guard
+      # that stops a plan from recreating a container that holds state.
+      lifecycle = [
+        {
+          prevent_destroy = host.lifecycle == "persistent";
 
-            # Proxmox does not record which image a container came from, so an
-            # imported container always looks like it needs replacing. The
-            # template matters only at creation time.
-            ignore_changes = [ "operating_system[0].template_file_id" ];
-          }
-        ];
-      };
+          # Proxmox does not record which image a container came from, so an
+          # imported container always looks like it needs replacing. The
+          # template matters only at creation time.
+          ignore_changes = [ "operating_system[0].template_file_id" ];
+        }
+      ];
     };
+  };
 in
 {
   # Without this OpenTofu would not know where to fetch the provider from.
