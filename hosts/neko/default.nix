@@ -23,6 +23,10 @@
         "52000-52010:52000-52010/udp"
       ];
 
+      # The Firefox profile copied from the jlesage container: bookmarks,
+      # history and logins survive a container restart.
+      volumes = [ "neko-firefox:/home/neko/.mozilla" ];
+
       environment = {
         TZ = "Europe/Rome";
         NEKO_SCREEN = "1280x720@30";
