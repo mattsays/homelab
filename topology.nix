@@ -161,6 +161,17 @@
       passthrough = [ "/dev/net/tun" ];
     };
 
+    anki = {
+      vmid = 216;
+      ip = "10.0.46.216";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "anki.puccia.org";
+      # holds the synchronized collections and their media
+      lifecycle = "persistent";
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";
