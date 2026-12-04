@@ -27,11 +27,12 @@
       HBOX_OPTIONS_TRUST_PROXY = "true";
       HBOX_OPTIONS_HOSTNAME = "home.puccia.org";
 
-      # Same identity provider, same client, same callback: only the container
-      # behind the name changes.
+      # Kanidm, which is replacing PocketID. The issuer is per client, and the
+      # callback (home.puccia.org/api/v1/users/login/oidc/callback) stays the
+      # same; on the first login Homebox adopts the existing account by email.
       HBOX_OIDC_ENABLED = "true";
-      HBOX_OIDC_ISSUER_URL = "https://pocketid.puccia.org";
-      HBOX_OIDC_BUTTON_TEXT = "Login with PocketID";
+      HBOX_OIDC_ISSUER_URL = "https://id.puccia.org/oauth2/openid/homebox";
+      HBOX_OIDC_BUTTON_TEXT = "Login with Kanidm";
       HBOX_OIDC_AUTO_REDIRECT = "true";
       HBOX_OPTIONS_ALLOW_LOCAL_LOGIN = "false";
     };

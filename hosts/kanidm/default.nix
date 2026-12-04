@@ -54,6 +54,23 @@
       # outlive PocketID. Passwords cannot be imported either: everybody gets a
       # credential reset from the admin UI and enrols a passkey there.
       # redacted: this block is a sops secret now
+
+      systems.oauth2.homebox = {
+        displayName = "Homebox";
+        # Kanidm matches the redirect_uri as a descendant of this URL;
+        # Homebox's callback is /api/v1/users/login/oidc/callback.
+        originUrl = "https://home.puccia.org/";
+        originLanding = "https://home.puccia.org/";
+        basicSecretFile = config.sops.secrets."hbox_oidc_secret".path;
+
+        # Everyone may use the client, with the claims Homebox needs: the email
+        # is what lets it adopt the existing account on the first login.
+        scopeMaps.idm_all_persons = [
+          "openid"
+          "profile"
+          "email"
+        ];
+      };
     };
   };
 
@@ -127,6 +144,14 @@
   sops.secrets."kanidm_admin_pass" = {
     sopsFile = ./secrets.yaml;
     key = "admin_password";
+    owner = "kanidm";
+    mode = "0400";
+  };
+
+  sops.secrets."hbox_oidc_secret" = {
+    sopsFile = ./secrets.yaml;
+    key = "hbox_oidc_secret";
+    # read by the provisioning tool, which runs as this user
     owner = "kanidm";
     mode = "0400";
   };
