@@ -52,18 +52,26 @@ case $1 in
         ;;
     
     lowbatt-shutdown)
-        # LOW BATTERY - EMERGENCY
-        log_event "🚨 LOW BATTERY! Starting shutdown"
-        send_ntfy \
-            "🚨 LOW BATTERY!" \
-            "UPS battery almost depleted. Automatic shutdown in progress to protect data." \
-            "$NTFY_PRIORITY_URGENT" \
-            "rotating_light,battery"
-        
-        # Start shutdown
-        /usr/local/bin/proxmox-ups-shutdown.sh &
+        # Ottieni lo stato attuale del UPS
+        STATUS=$(upsc apc@localhost ups.status 2>/dev/null)
+
+        # Se lo stato contiene "OL" (Online), è un falso allarme: NON spegnere
+        if [[ "$STATUS" == *"OL"* ]]; then
+             log_event "⚠️ LOW BATTERY ignorato: Il sistema è ancora ONLINE (Rete presente)."
+        else
+             # Se NON è Online (quindi è OB - On Battery), procedi allo spegnimento
+             log_event "🚨 LOW BATTERY! Starting shutdown"
+             send_ntfy \
+                "🚨 LOW BATTERY!" \
+                "UPS battery almost depleted. Automatic shutdown in progress to protect data." \
+                "$NTFY_PRIORITY_URGENT" \
+                "rotating_light,battery"
+            
+             # Start shutdown
+             /usr/local/bin/proxmox-ups-shutdown.sh &
+        fi
         ;;
-    
+
     commbad)
         # Communication lost for 60+ seconds
         log_event "❌ Communication with UPS lost for 60+ seconds"
