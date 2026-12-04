@@ -172,6 +172,17 @@
       lifecycle = "persistent";
     };
 
+    peanut = {
+      vmid = 217;
+      ip = "10.0.46.217";
+      cores = 1;
+      memory = 1024;
+      diskSize = "8G";
+      domain = "nut.puccia.org";
+      # the container keeps a small config volume, the rest is in the browser
+      lifecycle = "persistent";
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";
