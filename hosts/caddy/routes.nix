@@ -17,13 +17,7 @@
       }
     '';
   };
-  "pihole.puccia.org" = {
-    upstream = "10.0.46.101:80";
-    vhostOptions = ''
-      encode zstd gzip
-      redir / /admin{uri}
-    '';
-  };
+
   "pocketid.puccia.org" = "10.0.46.104:1411";
   "ldap.puccia.org" = "10.0.46.100:17170";
   "wg.puccia.org" = "10.0.46.120:10086";
@@ -54,17 +48,7 @@
   "photos.puccia.org" = "10.0.46.119:2283";
   "cloud.puccia.org" = "10.0.46.124:11000";
   "romm.puccia.org" = "10.0.46.127";
-  "plants.puccia.org" = "10.0.46.102:3000";
-  "plantsapi.puccia.org" = "10.0.46.102:8080";
   "firefox.puccia.org" = "10.0.46.109:5800";
-  "anki.puccia.org" = {
-    upstream = "10.0.46.139:8080";
-    proxyOptions = ''
-      transport http {
-        read_buffer 512k
-      }
-    '';
-  };
 
   # PBS, over the WireGuard interface this host now owns (see
   # hosts/caddy/default.nix): the same overlay address and peer the old proxy
