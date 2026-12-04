@@ -213,6 +213,80 @@
               exec ${deployPkg}/bin/deploy "$root#''${1:-}"
             '';
           };
+          # The UPS stack lives on the Proxmox node: it owns the USB device and
+          # the shutdown command, so it cannot be a container. This renders the
+          # templates in nut/ with the password from sops, installs them, and
+          # puts the previous configuration back if a service does not return.
+          nutApply = pkgs.writeShellApplication {
+            name = "nut-apply";
+            runtimeInputs = [ pkgs.openssh pkgs.sops pkgs.python3 pkgs.gnutar pkgs.coreutils ];
+            text = ''
+              root="$PWD"
+              if [ ! -d "$root/nut" ]; then
+                echo "run this from the repository root" >&2
+                exit 1
+              fi
+              cd "$root"
+
+              sops_key="''${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
+              if [ ! -f "$sops_key" ]; then
+                echo "missing age key: $sops_key" >&2
+                exit 1
+              fi
+
+              password="$(SOPS_AGE_KEY_FILE="$sops_key" sops -d --extract '["admin_password"]' "$root/secrets/nut.yaml")"
+              case "$password" in
+                "" | CHANGEME)
+                  echo "secrets/nut.yaml still holds the placeholder: set the NUT admin password first" >&2
+                  exit 1
+                  ;;
+              esac
+
+              stage="$(mktemp -d)"
+              trap 'rm -rf "$stage"' EXIT
+
+              NUT_ADMIN_PASSWORD="$password" python3 - "$root/nut" "$stage" <<'PYEOF'
+import os, pathlib, shutil, sys
+
+src, stage = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+password = os.environ["NUT_ADMIN_PASSWORD"]
+
+dest = stage / "etc" / "nut"
+dest.mkdir(parents=True)
+for f in src.iterdir():
+    if f.name == "proxmox-ups-shutdown.sh":
+        continue
+    text = f.read_text()
+    if f.name in ("upsmon.conf", "upsd.users"):
+        text = text.replace("CHANGEME", password)
+    (dest / f.name).write_text(text)
+
+bin_dir = stage / "usr" / "local" / "bin"
+bin_dir.mkdir(parents=True)
+shutil.copy2(src / "proxmox-ups-shutdown.sh", bin_dir / "proxmox-ups-shutdown.sh")
+PYEOF
+
+              stamp="$(date +%Y%m%d-%H%M%S)"
+              echo "backup on the node: /etc/nut.bak-$stamp"
+              ssh root@10.0.46.1 "cp -a /etc/nut /etc/nut.bak-$stamp"
+
+              tar -C "$stage" -cf - . | ssh root@10.0.46.1 'tar -C / -xf -'
+              ssh root@10.0.46.1 "
+                chown root:nut /etc/nut/upsd.users /etc/nut/upsmon.conf
+                chmod 0640 /etc/nut/upsd.users /etc/nut/upsmon.conf
+                chmod 0755 /usr/local/bin/proxmox-ups-shutdown.sh
+                systemctl restart nut-driver@apc.service nut-server.service nut-monitor.service
+              "
+
+              sleep 3
+              if ! ssh root@10.0.46.1 'systemctl is-active --quiet nut-driver@apc.service nut-server.service nut-monitor.service'; then
+                echo "a NUT service is not active; restoring the previous configuration" >&2
+                ssh root@10.0.46.1 "rm -rf /etc/nut && mv /etc/nut.bak-$stamp /etc/nut && systemctl restart nut-driver@apc.service nut-server.service nut-monitor.service"
+                exit 1
+              fi
+              echo "NUT updated: driver, server and monitor are active"
+            '';
+          };
         in
         {
           infra-apply = {
@@ -224,6 +298,11 @@
             type = "app";
             program = "${orchestrate "deploy"}/bin/deploy";
             meta.description = "Reconcile Proxmox, then deploy one service or all";
+          };
+          nut-apply = {
+            type = "app";
+            program = "${nutApply}/bin/nut-apply";
+            meta.description = "Render the node's NUT configuration and install it";
           };
           deploy-all = {
             type = "app";
