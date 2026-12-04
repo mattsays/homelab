@@ -72,3 +72,34 @@ moves.
    old stack, switch the route back.
 
 Keep 119 stopped with its disks for a week after the cutover, then destroy it.
+
+## Login
+
+Authentication is **only through Kanidm** (`passwordLogin.enabled = false`). The
+client is `immich` in the Kanidm provision, its issuer is
+`https://id.puccia.org/oauth2/openid/immich`, and the callback is
+`https://photos.puccia.org/auth/login`, compared exactly.
+
+Kanidm signs ID tokens with **ES256**, which is not Immich's default: the setting
+`oauth.signingAlgorithm` states it explicitly, otherwise the login fails after
+the token exchange with `unexpected JWT "alg" header parameter`.
+
+The account is adopted by email, so `mattia.sicoli@gmail.com` keeps the library
+and its admin flag.
+
+If the login breaks and there is no way in, the recovery runs on the container:
+
+```bash
+immich-admin enable-password-login   # password login back on
+immich-admin reset-admin-password    # then set one
+```
+
+`immich-admin` lives in the immich package, so call it through the unit
+environment if it is not in `PATH`.
+
+## Why the admin flag is enforced by a unit
+
+Immich has no group-to-role mapping: `isAdmin` is a column on the user row, and
+an OIDC claim cannot set it. `immich-admin-grant.service` re-asserts it at every
+boot with a single UPDATE, so a restored database cannot come back without an
+administrator.
