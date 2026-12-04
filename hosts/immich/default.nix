@@ -27,6 +27,9 @@
       # client secret never lands in config.json on disk.
       clientSecret._secret = config.sops.secrets."immich_oidc_client_secret".path;
       scope = "openid email profile";
+      # Kanidm signs its ID tokens with ES256; Immich defaults to RS256 and
+      # rejects the token otherwise.
+      signingAlgorithm = "ES256";
       buttonText = "Login with Kanidm";
       autoLaunch = false;
       autoRegister = true;
