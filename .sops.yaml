@@ -30,13 +30,14 @@ keys:
   - &host216 age104uf9juxx0fhr87drs9tmzvye2jshha64rsem5wx5cet2khrze8qyd5aus
   - &host217 age12j4286ykp5zr4uw9cj84v2qcsf9664jn79v4ea2q4jwf98tyta6qj7fhqt
   - &host218 age1wsxf4eun4mpn6cu238huf29mhzns8fzapkvv86z9s68n24vq9e2q3700pu
+  - &host219 age1na9d4gd2s9fufa0gk2y200us0l0j6j2zm20mszrg6tuyj6cjfgfqa25ypx
   - &host207 age1vzcpnkj4d7ls4w4kf2jwdu85gg0ggcdcqty7jz6phgp3aath0pcqydhpm3
 
 creation_rules:
   # One token for every agent: readable by every container, plus the deployer.
   - path_regex: secrets/beszel-token\.yaml$
     key_groups:
-      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205, *host206, *host207, *host208, *host209, *host210, *host212, *host213, *host214, *host215, *host216, *host217, *host218]
+      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205, *host206, *host207, *host208, *host209, *host210, *host212, *host213, *host214, *host215, *host216, *host217, *host218, *host219]
 
   # bootstrap material and anything only the deployer needs
   - path_regex: secrets/.*\.yaml$
@@ -71,3 +72,6 @@ creation_rules:
   - path_regex: hosts/anki/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host216]
+  - path_regex: hosts/immich/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host219]
