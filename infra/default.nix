@@ -86,8 +86,11 @@ let
         name
       ];
 
-      start_on_boot = true;
-      started = true;
+      # Start at boot unless the host says otherwise (the firefox browser is
+      # started by hand). `started` is only used at creation: after that the
+      # power state is a human decision, so an apply does not fight it.
+      start_on_boot = host.startOnBoot or true;
+      started = host.started or true;
     }
     // lib.optionalAttrs (host ? passthrough) {
       # Devices a container needs, e.g. /dev/net/tun for tailscaled. The mode
@@ -115,7 +118,10 @@ let
           # Proxmox does not record which image a container came from, so an
           # imported container always looks like it needs replacing. The
           # template matters only at creation time.
-          ignore_changes = [ "operating_system[0].template_file_id" ];
+          ignore_changes = [
+            "operating_system[0].template_file_id"
+            "started"
+          ];
         }
       ];
     };

@@ -183,6 +183,18 @@
       lifecycle = "persistent";
     };
 
+    neko = {
+      vmid = 218;
+      ip = "10.0.46.218";
+      cores = 2;
+      memory = 2048;
+      diskSize = "8G";
+      domain = "neko.puccia.org";
+      # a browser used now and then: never at boot, only when asked
+      startOnBoot = false;
+      lifecycle = "persistent";
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";
