@@ -183,13 +183,13 @@
       lifecycle = "persistent";
     };
 
-    neko = {
+    firefox = {
       vmid = 218;
       ip = "10.0.46.218";
-      cores = 2;
+      cores = 1;
       memory = 2048;
       diskSize = "8G";
-      domain = "neko.puccia.org";
+      domain = "firefox.puccia.org";
       # a browser used now and then: never at boot, only when asked
       startOnBoot = false;
       lifecycle = "persistent";
