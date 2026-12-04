@@ -26,7 +26,14 @@
   };
 
   outputs =
-    inputs@{ self, nixpkgs, deploy-rs, terranix, sops-nix, ... }:
+    inputs@{
+      self,
+      nixpkgs,
+      deploy-rs,
+      terranix,
+      sops-nix,
+      ...
+    }:
     let
       lib = nixpkgs.lib;
       topology = import ./topology.nix;
@@ -58,7 +65,6 @@
     {
       # Consumed by tofu/ (generated tfvars) and by the docs.
       inherit topology;
-
 
       nixosConfigurations = lib.mapAttrs mkHost topology.hosts // {
         # Bootstrap image: NixOS + sshd + the key, no service. Built once,
@@ -147,146 +153,89 @@
 
           infraApply = pkgs.writeShellApplication {
             name = "infra-apply";
-            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused pkgs.sops ];
+            runtimeInputs = [
+              pkgs.opentofu
+              pkgs.gnugrep
+              pkgs.gnused
+              pkgs.sops
+            ];
             text = "${preamble}";
           };
 
           # Reconcile first, then hand the node(s) to deploy-rs. With no
           # argument deploy-rs takes every node in the flake.
-          orchestrate = name: pkgs.writeShellApplication {
-            inherit name;
-            runtimeInputs = [ pkgs.opentofu pkgs.gnugrep pkgs.gnused deployPkg pkgs.git pkgs.nix pkgs.openssh pkgs.sops pkgs.jq ];
-            text = ''
-              ${preamble}
-              cd "$root"
+          orchestrate =
+            name:
+            pkgs.writeShellApplication {
+              inherit name;
+              runtimeInputs = [
+                pkgs.opentofu
+                pkgs.gnugrep
+                pkgs.gnused
+                deployPkg
+                pkgs.git
+                pkgs.nix
+                pkgs.openssh
+                pkgs.sops
+                pkgs.jq
+              ];
+              text = ''
+                ${preamble}
+                cd "$root"
 
-              targets() {
-                if [ -n "''${1:-}" ]; then
-                  echo "$1"
-                else
-                  nix eval --json "path:$root#topology.hosts" \
-                    --apply 'h: builtins.attrNames h' | tr -d '[]"' | tr ',' ' '
-                fi
-              }
-
-              ip_of() { nix eval --raw "path:$root#topology.hosts.$1.ip"; }
-
-              # A container created by the apply above is still booting when
-              # deploy-rs connects. TCP open is not enough: sshd accepts
-              # connections before the host keys exist.
-              wait_for_ssh() {
-                deadline=$((SECONDS + 180))
-                while [ "$SECONDS" -lt "$deadline" ]; do
-                  if ssh -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=accept-new \
-                      "root@$1" true 2>/dev/null; then
-                    return 0
+                targets() {
+                  if [ -n "''${1:-}" ]; then
+                    echo "$1"
+                  else
+                    nix eval --json "path:$root#topology.hosts" \
+                      --apply 'h: builtins.attrNames h' | tr -d '[]"' | tr ',' ' '
                   fi
-                  sleep 3
+                }
+
+                ip_of() { nix eval --raw "path:$root#topology.hosts.$1.ip"; }
+
+                # A container created by the apply above is still booting when
+                # deploy-rs connects. TCP open is not enough: sshd accepts
+                # connections before the host keys exist.
+                wait_for_ssh() {
+                  deadline=$((SECONDS + 180))
+                  while [ "$SECONDS" -lt "$deadline" ]; do
+                    if ssh -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=accept-new \
+                        "root@$1" true 2>/dev/null; then
+                      return 0
+                    fi
+                    sleep 3
+                  done
+                  echo "ssh login on $1 did not work within 180s" >&2
+                  return 1
+                }
+
+                # The host decrypts its own secrets with this key. It is the only
+                # thing the deploy writes before activation; sops-nix does the
+                # rest. Stable per VMID, so a rebuilt container keeps its identity.
+                push_host_key() {
+                  host="$1"
+                  ip="$2"
+                  vmid=$(nix eval --json "path:$root#topology.hosts.$host.vmid")
+                  key=$(SOPS_AGE_KEY_FILE="$sops_key" sops -d --extract "[\"host_$vmid\"]" \
+                    "$root/secrets/hostkeys.yaml")
+                  current=$(ssh -n -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" \
+                    "cat /var/lib/sops-nix/age.key 2>/dev/null" || true)
+                  [ "$current" = "$key" ] && return 0
+                  echo "host key -> $host (vmid $vmid)"
+                  printf '%s\n' "$key" | ssh -T -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" \
+                    "umask 077; mkdir -p /var/lib/sops-nix; cat > /var/lib/sops-nix/age.key; chmod 0400 /var/lib/sops-nix/age.key"
+                }
+
+                for host in $(targets "''${1:-}"); do
+                  ip=$(ip_of "$host")
+                  wait_for_ssh "$ip"
+                  push_host_key "$host" "$ip"
                 done
-                echo "ssh login on $1 did not work within 180s" >&2
-                return 1
-              }
 
-              # The host decrypts its own secrets with this key. It is the only
-              # thing the deploy writes before activation; sops-nix does the
-              # rest. Stable per VMID, so a rebuilt container keeps its identity.
-              push_host_key() {
-                host="$1"
-                ip="$2"
-                vmid=$(nix eval --json "path:$root#topology.hosts.$host.vmid")
-                key=$(SOPS_AGE_KEY_FILE="$sops_key" sops -d --extract "[\"host_$vmid\"]" \
-                  "$root/secrets/hostkeys.yaml")
-                current=$(ssh -n -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" \
-                  "cat /var/lib/sops-nix/age.key 2>/dev/null" || true)
-                [ "$current" = "$key" ] && return 0
-                echo "host key -> $host (vmid $vmid)"
-                printf '%s\n' "$key" | ssh -T -o BatchMode=yes -o StrictHostKeyChecking=accept-new "root@$ip" \
-                  "umask 077; mkdir -p /var/lib/sops-nix; cat > /var/lib/sops-nix/age.key; chmod 0400 /var/lib/sops-nix/age.key"
-              }
-
-              for host in $(targets "''${1:-}"); do
-                ip=$(ip_of "$host")
-                wait_for_ssh "$ip"
-                push_host_key "$host" "$ip"
-              done
-
-              exec ${deployPkg}/bin/deploy "$root#''${1:-}"
-            '';
-          };
-          # The UPS stack lives on the Proxmox node: it owns the USB device and
-          # the shutdown command, so it cannot be a container. This renders the
-          # templates in nut/ with the password from sops, installs them, and
-          # puts the previous configuration back if a service does not return.
-          nutApply = pkgs.writeShellApplication {
-            name = "nut-apply";
-            runtimeInputs = [ pkgs.openssh pkgs.sops pkgs.python3 pkgs.gnutar pkgs.coreutils ];
-            text = ''
-              root="$PWD"
-              if [ ! -d "$root/nut" ]; then
-                echo "run this from the repository root" >&2
-                exit 1
-              fi
-              cd "$root"
-
-              sops_key="''${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
-              if [ ! -f "$sops_key" ]; then
-                echo "missing age key: $sops_key" >&2
-                exit 1
-              fi
-
-              password="$(SOPS_AGE_KEY_FILE="$sops_key" sops -d --extract '["admin_password"]' "$root/secrets/nut.yaml")"
-              case "$password" in
-                "" | CHANGEME)
-                  echo "secrets/nut.yaml still holds the placeholder: set the NUT admin password first" >&2
-                  exit 1
-                  ;;
-              esac
-
-              stage="$(mktemp -d)"
-              trap 'rm -rf "$stage"' EXIT
-
-              NUT_ADMIN_PASSWORD="$password" python3 - "$root/nut" "$stage" <<'PYEOF'
-import os, pathlib, shutil, sys
-
-src, stage = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-password = os.environ["NUT_ADMIN_PASSWORD"]
-
-dest = stage / "etc" / "nut"
-dest.mkdir(parents=True)
-for f in src.iterdir():
-    if f.name == "proxmox-ups-shutdown.sh":
-        continue
-    text = f.read_text()
-    if f.name in ("upsmon.conf", "upsd.users"):
-        text = text.replace("CHANGEME", password)
-    (dest / f.name).write_text(text)
-
-bin_dir = stage / "usr" / "local" / "bin"
-bin_dir.mkdir(parents=True)
-shutil.copy2(src / "proxmox-ups-shutdown.sh", bin_dir / "proxmox-ups-shutdown.sh")
-PYEOF
-
-              stamp="$(date +%Y%m%d-%H%M%S)"
-              echo "backup on the node: /etc/nut.bak-$stamp"
-              ssh root@10.0.46.1 "cp -a /etc/nut /etc/nut.bak-$stamp"
-
-              tar -C "$stage" -cf - . | ssh root@10.0.46.1 'tar -C / -xf -'
-              ssh root@10.0.46.1 "
-                chown root:nut /etc/nut/upsd.users /etc/nut/upsmon.conf
-                chmod 0640 /etc/nut/upsd.users /etc/nut/upsmon.conf
-                chmod 0755 /usr/local/bin/proxmox-ups-shutdown.sh
-                systemctl restart nut-driver@apc.service nut-server.service nut-monitor.service
-              "
-
-              sleep 3
-              if ! ssh root@10.0.46.1 'systemctl is-active --quiet nut-driver@apc.service nut-server.service nut-monitor.service'; then
-                echo "a NUT service is not active; restoring the previous configuration" >&2
-                ssh root@10.0.46.1 "rm -rf /etc/nut && mv /etc/nut.bak-$stamp /etc/nut && systemctl restart nut-driver@apc.service nut-server.service nut-monitor.service"
-                exit 1
-              fi
-              echo "NUT updated: driver, server and monitor are active"
-            '';
-          };
+                exec ${deployPkg}/bin/deploy "$root#''${1:-}"
+              '';
+            };
         in
         {
           infra-apply = {
@@ -298,11 +247,6 @@ PYEOF
             type = "app";
             program = "${orchestrate "deploy"}/bin/deploy";
             meta.description = "Reconcile Proxmox, then deploy one service or all";
-          };
-          nut-apply = {
-            type = "app";
-            program = "${nutApply}/bin/nut-apply";
-            meta.description = "Render the node's NUT configuration and install it";
           };
           deploy-all = {
             type = "app";

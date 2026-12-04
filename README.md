@@ -114,4 +114,5 @@ with a snapshot of the containers that hold state.
 | [caddy.md](docs/caddy.md) | the proxy and the route format |
 | [secrets.md](docs/secrets.md) | the store, the keys, how to reissue a token |
 | [identity.md](docs/identity.md) | Kanidm: accounts, invitations, groups |
+| [ups.md](docs/ups.md) | the UPS stack on the node, and PeaNUT |
 | [backup.md](docs/backup.md) | what is saved and how to restore it |
