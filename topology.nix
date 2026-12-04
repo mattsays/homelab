@@ -126,6 +126,17 @@
       lifecycle = "persistent";
     };
 
+    couchdb = {
+      vmid = 213;
+      ip = "10.0.46.213";
+      cores = 1;
+      memory = 1024;
+      diskSize = "10G";
+      domain = "couchdb.puccia.org";
+      # holds the Obsidian sync database (3.6 GB)
+      lifecycle = "persistent";
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";

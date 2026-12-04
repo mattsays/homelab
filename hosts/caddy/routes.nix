@@ -27,8 +27,6 @@
   "pocketid.puccia.org" = "10.0.46.104:1411";
   "ldap.puccia.org" = "10.0.46.100:17170";
   "wg.puccia.org" = "10.0.46.120:10086";
-  "lan.puccia.org" = "10.0.46.110:8840";
-  "metrics.puccia.org" = "10.0.46.107:3000";
   "nut.puccia.org" = "10.0.46.135:3000";
 
   # Media
@@ -55,10 +53,7 @@
   # Apps
   "photos.puccia.org" = "10.0.46.119:2283";
   "cloud.puccia.org" = "10.0.46.124:11000";
-  "couchdb.puccia.org" = "10.0.46.114:5984";
   "romm.puccia.org" = "10.0.46.127";
-  "grocy.puccia.org" = "10.0.46.129:9283";
-  "resume.puccia.org" = "10.0.46.131:3000";
   "plants.puccia.org" = "10.0.46.102:3000";
   "plantsapi.puccia.org" = "10.0.46.102:8080";
   "firefox.puccia.org" = "10.0.46.109:5800";
@@ -70,8 +65,6 @@
       }
     '';
   };
-  "dec.puccia.org" = "10.0.46.141:11434";
-  "code.puccia.org" = "10.0.46.140:3000";
 
   # PBS, over the WireGuard interface this host now owns (see
   # hosts/caddy/default.nix): the same overlay address and peer the old proxy
@@ -86,5 +79,4 @@
     '';
   };
 
-  # spools.puccia.org lives in hosts/spoolman/routes.nix, pointing at CT 200.
 }
