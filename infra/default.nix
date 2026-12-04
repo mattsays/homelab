@@ -92,6 +92,16 @@ let
       start_on_boot = host.startOnBoot or true;
       started = host.started or true;
     }
+    // lib.optionalAttrs (host ? mountPoints) {
+      # Extra volumes, e.g. the photo library. `backup` decides whether the
+      # volume goes into the PBS snapshot; the library is kept out of it and
+      # travels to Backblaze on its own.
+      mount_point = map (mp: {
+        volume = mp.volume;
+        path = mp.path;
+        backup = mp.backup or true;
+      }) host.mountPoints;
+    }
     // lib.optionalAttrs (host ? passthrough) {
       # Devices a container needs, e.g. /dev/net/tun for tailscaled. The mode
       # is explicit because unprivileged containers do not map the owner.

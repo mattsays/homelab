@@ -195,6 +195,25 @@
       lifecycle = "persistent";
     };
 
+    immich = {
+      vmid = 219;
+      ip = "10.0.46.219";
+      cores = 4;
+      memory = 4096;
+      diskSize = "24G";
+      domain = "immich.puccia.org";
+      lifecycle = "persistent";
+      # The library and the database dumps live on their own volume. It is
+      # excluded from PBS on purpose: photos and dumps go to Backblaze.
+      mountPoints = [
+        {
+          volume = "data_ssd:vm-119-disk-0";
+          path = "/mnt/cloud";
+          backup = false;
+        }
+      ];
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";

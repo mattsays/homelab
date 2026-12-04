@@ -57,6 +57,7 @@ deploy-rs activates the same closure, which is a no-op too.
 | 216 | `anki` | `10.0.46.216` | Anki sync server |
 | 217 | `peanut` | `10.0.46.217` | UPS dashboard (NUT) |
 | 218 | `firefox` | `10.0.46.218` | browser in a container, started by hand |
+| 219 | `immich` | `10.0.46.219` | photo library and database |
 | 212 | `kanidm` | `10.0.46.212` | identity provider (OIDC, LDAP) |
 
 ## Adding a service
@@ -116,4 +117,5 @@ with a snapshot of the containers that hold state.
 | [secrets.md](docs/secrets.md) | the store, the keys, how to reissue a token |
 | [identity.md](docs/identity.md) | Kanidm: accounts, invitations, groups |
 | [ups.md](docs/ups.md) | the UPS stack on the node, and PeaNUT |
+| [immich.md](docs/immich.md) | the photo library, its backup and the cutover |
 | [backup.md](docs/backup.md) | what is saved and how to restore it |

@@ -1,0 +1,126 @@
+# Immich: the photo library and its database.
+#
+# The media directory is a mount point of its own (see topology.nix) and is
+# deliberately out of PBS: the photos and the database dumps travel to
+# Backblaze with restic, while the Proxmox snapshot only carries the system and
+# the live database.
+{
+  config,
+  pkgs,
+  ...
+}:
+{
+  services.immich = {
+    enable = true;
+    mediaLocation = "/mnt/cloud/library";
+    openFirewall = true;
+
+    settings.server.externalDomain = "https://immich.puccia.org";
+  };
+
+  # The library is a Proxmox mount point: do not start before it is there.
+  systemd.services.immich-server.unitConfig.RequiresMountsFor = [ "/mnt/cloud/library" ];
+
+  # --- offsite backup -----------------------------------------------------
+  # Same repository and policy as the old container: a logical dump of the
+  # database inside the library, then restic to the B2 bucket. Thumbs and
+  # encoded videos are skipped because they are rebuilt from the originals.
+  sops.secrets."immich_b2_access_key" = {
+    sopsFile = ./secrets.yaml;
+    key = "b2_access_key";
+  };
+  sops.secrets."immich_b2_secret_key" = {
+    sopsFile = ./secrets.yaml;
+    key = "b2_secret_key";
+  };
+  sops.secrets."immich_restic_repository" = {
+    sopsFile = ./secrets.yaml;
+    key = "restic_repository";
+  };
+  sops.secrets."immich_restic_password" = {
+    sopsFile = ./secrets.yaml;
+    key = "restic_password";
+  };
+
+  sops.templates."immich-backup.env" = {
+    content = ''
+      AWS_ACCESS_KEY_ID=${config.sops.placeholder."immich_b2_access_key"}
+      AWS_SECRET_ACCESS_KEY=${config.sops.placeholder."immich_b2_secret_key"}
+      RESTIC_REPOSITORY=${config.sops.placeholder."immich_restic_repository"}
+      RESTIC_PASSWORD=${config.sops.placeholder."immich_restic_password"}
+    '';
+    mode = "0400";
+  };
+
+  systemd.tmpfiles.rules = [
+    "d /var/cache/restic 0700 root root -"
+    "d /mnt/cloud/library/database-backup 0755 root root -"
+  ];
+
+  systemd.services.immich-backup = {
+    description = "Immich: database dump and Backblaze backup";
+    after = [
+      "network-online.target"
+      "postgresql.service"
+    ];
+    wants = [ "network-online.target" ];
+    requires = [ "postgresql.service" ];
+    path = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.postgresql
+      pkgs.restic
+      pkgs.util-linux
+    ];
+    environment.RESTIC_CACHE_DIR = "/var/cache/restic";
+
+    serviceConfig = {
+      Type = "oneshot";
+      EnvironmentFile = config.sops.templates."immich-backup.env".path;
+    };
+
+    script = ''
+      set -euo pipefail
+
+      dump=/mnt/cloud/library/database-backup/immich-database.dump
+      runuser -u postgres -- pg_dump -Fc --no-owner immich > "$dump"
+
+      # --host keeps the snapshot group identical to the old container's, so
+      # the new backups land in the same retention group.
+      restic backup --host immich /mnt/cloud/library \
+        --exclude /mnt/cloud/library/thumbs \
+        --exclude /mnt/cloud/library/encoded-video
+
+      curl -fsS -m 10 -H "Title: Immich backup" -d "dump and snapshot done" \
+        https://ntfy.puccia.org/immich || true
+    '';
+  };
+
+  systemd.timers.immich-backup = {
+    wantedBy = [ "timers.target" ];
+    timerConfig.onCalendar = "*-*-* 03:00:00";
+  };
+
+  # Pruning is its own weekly job: it touches the whole repository, and there
+  # is no reason to pay for that every night.
+  systemd.services.immich-prune = {
+    description = "Immich: forget old Backblaze snapshots and prune";
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    path = [ pkgs.restic ];
+    environment.RESTIC_CACHE_DIR = "/var/cache/restic";
+    serviceConfig = {
+      Type = "oneshot";
+      EnvironmentFile = config.sops.templates."immich-backup.env".path;
+    };
+    script = ''
+      set -euo pipefail
+      restic forget --keep-weekly 8 --keep-monthly 12 --prune
+    '';
+  };
+
+  systemd.timers.immich-prune = {
+    wantedBy = [ "timers.target" ];
+    timerConfig.onCalendar = "Sun *-*-* 04:00:00";
+  };
+}
