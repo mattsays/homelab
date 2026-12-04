@@ -34,6 +34,10 @@
       autoLaunch = false;
       autoRegister = true;
     };
+
+    # Only Kanidm logs in. The recovery is one command on the container:
+    # `immich-admin enable-password-login`.
+    settings.passwordLogin.enabled = false;
   };
 
   # The library is a Proxmox mount point: do not start before it is there.
@@ -73,6 +77,24 @@
       RESTIC_PASSWORD=${config.sops.placeholder."immich_restic_password"}
     '';
     mode = "0400";
+  };
+
+  # Immich has no group-to-role mapping: the admin flag is a column on the
+  # user row. Re-assert it at boot so a restored database cannot hand the
+  # library back without an administrator.
+  systemd.services.immich-admin-grant = {
+    description = "Immich: keep the library owner an administrator";
+    after = [ "postgresql.service" ];
+    requires = [ "postgresql.service" ];
+    wantedBy = [ "multi-user.target" ];
+    path = [ config.services.postgresql.package ];
+    serviceConfig = {
+      Type = "oneshot";
+      User = "postgres";
+    };
+    script = ''
+      psql -d immich -c "UPDATE public.\"user\" SET \"isAdmin\" = true WHERE email = 'mattia.sicoli@gmail.com' AND NOT \"isAdmin\""
+    '';
   };
 
   systemd.tmpfiles.rules = [
