@@ -21,7 +21,6 @@
   "pocketid.puccia.org" = "10.0.46.104:1411";
   "ldap.puccia.org" = "10.0.46.100:17170";
   "wg.puccia.org" = "10.0.46.120:10086";
-  "nut.puccia.org" = "10.0.46.135:3000";
 
   # Media
   "sync.puccia.org" = "10.0.46.105:8384";

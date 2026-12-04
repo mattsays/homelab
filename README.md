@@ -55,6 +55,7 @@ deploy-rs activates the same closure, which is a no-op too.
 | 214 | `tailscale` | `10.0.46.214` | tailnet node |
 | 215 | `exit` | `10.0.46.215` | tailnet exit node |
 | 216 | `anki` | `10.0.46.216` | Anki sync server |
+| 217 | `peanut` | `10.0.46.217` | UPS dashboard (NUT) |
 | 212 | `kanidm` | `10.0.46.212` | identity provider (OIDC, LDAP) |
 
 ## Adding a service
