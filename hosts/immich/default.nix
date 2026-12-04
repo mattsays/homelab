@@ -13,6 +13,8 @@
   services.immich = {
     enable = true;
     mediaLocation = "/mnt/cloud/library";
+    # Listen on all interfaces: the proxy is a different machine.
+    host = "0.0.0.0";
     openFirewall = true;
 
     settings.server.externalDomain = "https://photos.puccia.org";
