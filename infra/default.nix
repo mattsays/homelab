@@ -2,13 +2,17 @@
 #
 # Terranix turns this into config.tf.json; OpenTofu applies it. There is no HCL
 # and no tfvars: adding a container is a line in topology.nix.
+#
+# The PBS storage is not here on purpose: the provider's pbs resource has no
+# port attribute, and ours is reached through the proxy on 443, so it stays in
+# /etc/pve/storage.cfg.
 { lib, ... }:
 let
   topology = import ../topology.nix;
 
   mkContainer = name: host: {
     resource.proxmox_virtual_environment_container.${name} = {
-      node_name = "puccia";
+      node_name = topology.node;
       vm_id = host.vmid;
       unprivileged = true;
 
@@ -109,29 +113,45 @@ let
     };
   };
 in
-{
-  # Without this OpenTofu would not know where to fetch the provider from.
-  terraform = {
-    required_version = ">= 1.8";
-    required_providers.proxmox = {
-      source = "bpg/proxmox";
-      version = "~> 0.124";
+lib.recursiveUpdate
+  {
+    # Without this OpenTofu would not know where to fetch the provider from.
+    terraform = {
+      required_version = ">= 1.8";
+      required_providers.proxmox = {
+        source = "bpg/proxmox";
+        version = "~> 0.124";
+      };
     };
-  };
 
-  provider.proxmox = {
-    endpoint = "https://10.0.46.1:8006/";
-    api_token = "\${var.proxmox_token}";
-    insecure = true;
-  };
+    provider.proxmox = {
+      endpoint = "https://10.0.46.1:8006/";
+      api_token = "\${var.proxmox_token}";
+      insecure = true;
+    };
 
-  # Passed as TF_VAR_proxmox_token="user@realm!tokenid=secret" at plan time,
-  # so it never lands in the generated JSON.
-  variable.proxmox_token = {
-    type = "string";
-    sensitive = true;
-  };
-}
-// lib.foldl' (acc: name: lib.recursiveUpdate acc (mkContainer name topology.hosts.${name})) { } (
-  builtins.attrNames topology.hosts
-)
+    # Passed as TF_VAR_proxmox_token="user@realm!tokenid=secret" at plan time,
+    # so it never lands in the generated JSON.
+    variable.proxmox_token = {
+      type = "string";
+      sensitive = true;
+    };
+
+    # The node's own resolver: the lab DNS first, a public one as the fallback
+    # for when that container is down. Terraform has no import here yet; it is
+    # created by the first apply, which is a PUT of the same settings.
+    resource.proxmox_virtual_environment_dns.node = {
+      node_name = topology.node;
+      domain = "puccia.org";
+      servers = [
+        topology.hosts.dns.ip
+        "1.1.1.1"
+      ];
+    };
+
+  }
+  (
+    lib.foldl' (acc: name: lib.recursiveUpdate acc (mkContainer name topology.hosts.${name})) { } (
+      builtins.attrNames topology.hosts
+    )
+  )

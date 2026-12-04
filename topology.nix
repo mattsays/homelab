@@ -6,6 +6,9 @@
 {
   # Bootstrap image: built once from nixosConfigurations.base and uploaded to
   # /var/lib/vz/template/cache/ on the node.
+  # The Proxmox node everything lives on.
+  node = "puccia";
+
   template = "local:vztmpl/nixos-image-lxc-proxmox-26.11.20261201.3fa8acb-x86_64-linux.tar.xz";
 
   hosts = {
