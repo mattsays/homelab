@@ -77,8 +77,8 @@ OAuth2 clients are declared next to the people, in `provision.systems.oauth2`:
 ```nix
 homebox = {
   displayName = "Homebox";
-  # the redirect_uri must be a descendant of this
-  originUrl = "https://home.puccia.org/";
+  # the redirect_uri, compared exactly — not the site root
+  originUrl = "https://home.puccia.org/api/v1/users/login/oidc/callback";
   basicSecretFile = config.sops.secrets."hbox_oidc_secret".path;
   scopeMaps.idm_all_persons = [ "openid" "profile" "email" ];
 };
