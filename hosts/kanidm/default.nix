@@ -84,6 +84,20 @@
           "email"
         ];
       };
+
+      systems.oauth2.immich = {
+        displayName = "Immich";
+        # The callback Immich serves, compared exactly.
+        originUrl = "https://photos.puccia.org/auth/login";
+        originLanding = "https://photos.puccia.org/";
+        basicSecretFile = config.sops.secrets."immich_oidc_secret".path;
+
+        scopeMaps.idm_all_persons = [
+          "openid"
+          "profile"
+          "email"
+        ];
+      };
     };
   };
 
@@ -157,6 +171,13 @@
   sops.secrets."kanidm_admin_pass" = {
     sopsFile = ./secrets.yaml;
     key = "admin_password";
+    owner = "kanidm";
+    mode = "0400";
+  };
+
+  sops.secrets."immich_oidc_secret" = {
+    sopsFile = ./secrets.yaml;
+    key = "immich_oidc_secret";
     owner = "kanidm";
     mode = "0400";
   };
