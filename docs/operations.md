@@ -87,19 +87,6 @@ This is the one piece of the fleet that is not in the repository.
 
 ## The UPS stack
 
-NUT runs on the Proxmox node, not in a container: the driver owns the USB
-device and `SHUTDOWNCMD` is what powers the node off when the battery is low.
-A container failure there would mean a node that does not shut down, so this is
-the one service that stays outside the fleet.
-
-`nut/` is its source of truth. To change it:
-
-```bash
-nix run .#nut-apply
-```
-
-The app renders `upsmon.conf` and `upsd.users` with the admin password from
-`secrets/nut.yaml`, installs the files on the node, restarts the driver, the
-server and the monitor, and puts the previous `/etc/nut` back if one of them
-does not come back. The password is never in the repository, in the store, nor
-on a command line.
+NUT belongs to the Proxmox node — the USB device and the shutdown command live
+there — so it is not part of the fleet. Its files, the update procedure and the
+event flow are in [ups.md](ups.md).
