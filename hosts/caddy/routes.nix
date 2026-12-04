@@ -85,14 +85,6 @@
       }
     '';
   };
-  "pvebackups.puccia.org" = {
-    upstream = "10.0.0.8:8007";
-    proxyOptions = ''
-      transport http {
-        tls_insecure_skip_verify
-      }
-    '';
-  };
 
   # spools.puccia.org lives in hosts/spoolman/routes.nix, pointing at CT 200.
 }

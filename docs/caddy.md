@@ -58,8 +58,8 @@ at activation.
 The routes of services that are not NixOS hosts yet live in
 `hosts/caddy/routes.nix` and point at the old containers.
 
-`pbs` and `pvebackups` are the exception: their upstream is on the overlay
-network, and the proxy reaches it through the WireGuard interface declared in
+`pbs` is the exception: its upstream is on the overlay network, and the proxy
+reaches it through the WireGuard interface declared in
 `hosts/caddy/default.nix` — the same address (`10.0.0.7`), peer and keepalive
 the old container carried. That is why the old proxy is no longer needed for
-them.
+it.
