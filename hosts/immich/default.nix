@@ -18,6 +18,19 @@
     openFirewall = true;
 
     settings.server.externalDomain = "https://photos.puccia.org";
+
+    settings.oauth = {
+      enabled = true;
+      issuerUrl = "https://id.puccia.org/oauth2/openid/immich";
+      clientId = "immich";
+      # The module replaces _secret with the file content at start, so the
+      # client secret never lands in config.json on disk.
+      clientSecret._secret = config.sops.secrets."immich_oidc_client_secret".path;
+      scope = "openid email profile";
+      buttonText = "Login with Kanidm";
+      autoLaunch = false;
+      autoRegister = true;
+    };
   };
 
   # The library is a Proxmox mount point: do not start before it is there.
@@ -27,6 +40,11 @@
   # Same repository and policy as the old container: a logical dump of the
   # database inside the library, then restic to the B2 bucket. Thumbs and
   # encoded videos are skipped because they are rebuilt from the originals.
+  sops.secrets."immich_oidc_client_secret" = {
+    sopsFile = ./secrets.yaml;
+    key = "oidc_client_secret";
+  };
+
   sops.secrets."immich_b2_access_key" = {
     sopsFile = ./secrets.yaml;
     key = "b2_access_key";
