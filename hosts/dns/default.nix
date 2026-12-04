@@ -6,7 +6,6 @@ let
 
   # Names that belong to the fleet and are derived from it.
   managed = {
-    "net.puccia.org" = topology.hosts.caddy.ip;
     "dns.puccia.org" = topology.hosts.dns.ip;
   };
 
@@ -57,6 +56,13 @@ in
 
       address = lib.mapAttrsToList toAddress aRecords;
       cname = lib.mapAttrsToList toCname routes;
+
+      # net.puccia.org as a host record rather than an address= entry: dnsmasq
+      # only follows a CNAME into the target's A record when the target is a
+      # host, and glibc clients (the Proxmox node, Debian VMs) do not chase a
+      # bare CNAME on their own. Without this they fail to resolve every
+      # service name while systemd-resolved clients succeed.
+      host-record = [ "net.puccia.org,${topology.hosts.caddy.ip}" ];
 
       domain-needed = true;
       bogus-priv = true;
