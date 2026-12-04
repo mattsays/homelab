@@ -47,7 +47,6 @@
   "photos.puccia.org" = "10.0.46.119:2283";
   "cloud.puccia.org" = "10.0.46.124:11000";
   "romm.puccia.org" = "10.0.46.127";
-  "firefox.puccia.org" = "10.0.46.109:5800";
 
   # PBS, over the WireGuard interface this host now owns (see
   # hosts/caddy/default.nix): the same overlay address and peer the old proxy
