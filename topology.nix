@@ -207,7 +207,7 @@
       # excluded from PBS on purpose: photos and dumps go to Backblaze.
       mountPoints = [
         {
-          volume = "data_ssd:vm-119-disk-0";
+          volume = "data_ssd:vm-219-disk-1";
           path = "/mnt/cloud";
           backup = false;
         }
