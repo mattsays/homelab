@@ -52,6 +52,8 @@ deploy-rs activates the same closure, which is a no-op too.
 | 209 | `scrutiny` | `10.0.46.209` | disk SMART history |
 | 210 | `myspeed` | `10.0.46.210` | speed test history |
 | 213 | `couchdb` | `10.0.46.213` | Obsidian sync database |
+| 214 | `tailscale` | `10.0.46.214` | tailnet node |
+| 215 | `exit` | `10.0.46.215` | tailnet exit node |
 | 212 | `kanidm` | `10.0.46.212` | identity provider (OIDC, LDAP) |
 
 ## Adding a service

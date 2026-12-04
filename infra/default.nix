@@ -89,6 +89,14 @@ let
       start_on_boot = true;
       started = true;
     }
+    // lib.optionalAttrs (host ? passthrough) {
+      # Devices a container needs, e.g. /dev/net/tun for tailscaled. The mode
+      # is explicit because unprivileged containers do not map the owner.
+      device_passthrough = map (path: {
+        inherit path;
+        mode = "0666";
+      }) host.passthrough;
+    }
     // lib.optionalAttrs (host ? startupOrder) {
       # Boot ordering, relative to the other containers that declare one.
       startup = [
@@ -126,13 +134,16 @@ lib.recursiveUpdate
 
     provider.proxmox = {
       endpoint = "https://10.0.46.1:8006/";
-      api_token = "\${var.proxmox_token}";
+      # Password, not an API token: Proxmox refuses device passthrough to any
+      # token, including a root@pam one ("only allowed for root@pam").
+      username = "root@pam";
+      password = "\${var.proxmox_password}";
       insecure = true;
     };
 
     # Passed as TF_VAR_proxmox_token="user@realm!tokenid=secret" at plan time,
     # so it never lands in the generated JSON.
-    variable.proxmox_token = {
+    variable.proxmox_password = {
       type = "string";
       sensitive = true;
     };

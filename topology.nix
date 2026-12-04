@@ -137,6 +137,30 @@
       lifecycle = "persistent";
     };
 
+    tailscale = {
+      vmid = 214;
+      ip = "10.0.46.214";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "tailscale.puccia.org";
+      # the node identity (address in the tailnet) lives in tailscaled.state
+      lifecycle = "persistent";
+      passthrough = [ "/dev/net/tun" ];
+    };
+
+    exit = {
+      vmid = 215;
+      ip = "10.0.46.215";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "exit.puccia.org";
+      # advertises itself as an exit node: same identity as CT 110
+      lifecycle = "persistent";
+      passthrough = [ "/dev/net/tun" ];
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";
