@@ -15,7 +15,7 @@
     mediaLocation = "/mnt/cloud/library";
     openFirewall = true;
 
-    settings.server.externalDomain = "https://immich.puccia.org";
+    settings.server.externalDomain = "https://photos.puccia.org";
   };
 
   # The library is a Proxmox mount point: do not start before it is there.
