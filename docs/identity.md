@@ -70,6 +70,24 @@ origin and will not be offered at login.
 An account with no credentials exists but cannot authenticate: a person is
 "created" only when that link has been used.
 
+## Clients
+
+OAuth2 clients are declared next to the people, in `provision.systems.oauth2`:
+
+```nix
+homebox = {
+  displayName = "Homebox";
+  # the redirect_uri must be a descendant of this
+  originUrl = "https://home.puccia.org/";
+  basicSecretFile = config.sops.secrets."hbox_oidc_secret".path;
+  scopeMaps.idm_all_persons = [ "openid" "profile" "email" ];
+};
+```
+
+The issuer an application has to use is per client:
+`https://id.puccia.org/oauth2/openid/<name>`. Discovery lives under it, so
+pointing an app at that URL is enough.
+
 ## Groups and locks
 
 Groups that describe who may use a service belong in the repository, in
