@@ -201,7 +201,7 @@
       cores = 4;
       memory = 4096;
       diskSize = "24G";
-      domain = "immich.puccia.org";
+      domain = "photos.puccia.org";
       lifecycle = "persistent";
       # The library and the database dumps live on their own volume. It is
       # excluded from PBS on purpose: photos and dumps go to Backblaze.

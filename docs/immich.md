@@ -12,7 +12,7 @@ own PostgreSQL (with `pgvector` and `vectorchord`) and Redis.
 | --- | --- |
 | Media | `/mnt/cloud/library` — a Proxmox mount point on `data_ssd` |
 | Database | PostgreSQL on the container's system disk |
-| Access | `immich.puccia.org` → `10.0.46.219:2283` via Caddy |
+| Access | `photos.puccia.org` → `10.0.46.219:2283` via Caddy |
 
 The mount point is declared in `topology.nix` with `backup = false`: the volume
 is **out of PBS** on purpose. The container snapshot carries the system and the
