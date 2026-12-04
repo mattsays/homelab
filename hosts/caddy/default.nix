@@ -103,7 +103,7 @@ in
       {
         publicKey = "RlOW6WoAFLwp58XkCkgya8UlPGlVdCLLhoTbSGP/cgA=";
         allowedIPs = [ "10.0.0.0/24" ];
-        endpoint = "10.0.46.120:51820";
+        endpoint = "10.0.46.221:51820";
         # The link is idle most of the time; without this the NAT entry on the
         # peers in front of the WireGuard container expires.
         persistentKeepalive = 21;

@@ -161,6 +161,31 @@
       passthrough = [ "/dev/net/tun" ];
     };
 
+    wireguard = {
+      vmid = 221;
+      ip = "10.0.46.221";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "wireguard.puccia.org";
+      # holds nothing but keys that already live in sops
+      lifecycle = "ephemeral";
+    };
+
+    singbox = {
+      vmid = 220;
+      ip = "10.0.46.220";
+      # QUIC runs in userspace: one core was already the next suspect on the
+      # container this host replaces.
+      cores = 2;
+      memory = 512;
+      diskSize = "8G";
+      domain = "singbox.puccia.org";
+      # Holds the ACME certificate for ddns.puccia.org. Recreating the
+      # container reissues it, and Let's Encrypt counts duplicate certificates.
+      lifecycle = "persistent";
+    };
+
     anki = {
       vmid = 216;
       ip = "10.0.46.216";

@@ -32,12 +32,14 @@ keys:
   - &host218 age1wsxf4eun4mpn6cu238huf29mhzns8fzapkvv86z9s68n24vq9e2q3700pu
   - &host219 age1na9d4gd2s9fufa0gk2y200us0l0j6j2zm20mszrg6tuyj6cjfgfqa25ypx
   - &host207 age1vzcpnkj4d7ls4w4kf2jwdu85gg0ggcdcqty7jz6phgp3aath0pcqydhpm3
+  - &host220 age16s6xn7w8hu82rxjpkwa5tffx2r0d8f2aalnt0zx3f60ghxgv6s6sq8reuq
+  - &host221 age1lzd8y5glgrcrp5yr6eky6u2nmngpr0jgz5mxkvzrgcsjdmahc37svc7jq7
 
 creation_rules:
   # One token for every agent: readable by every container, plus the deployer.
   - path_regex: secrets/beszel-token\.yaml$
     key_groups:
-      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205, *host206, *host207, *host208, *host209, *host210, *host212, *host213, *host214, *host215, *host216, *host217, *host218, *host219]
+      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205, *host206, *host207, *host208, *host209, *host210, *host212, *host213, *host214, *host215, *host216, *host217, *host218, *host219, *host220, *host221]
 
   # bootstrap material and anything only the deployer needs
   - path_regex: secrets/.*\.yaml$
@@ -75,3 +77,9 @@ creation_rules:
   - path_regex: hosts/immich/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host219]
+  - path_regex: hosts/singbox/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host220]
+  - path_regex: hosts/wireguard/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host221]

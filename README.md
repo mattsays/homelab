@@ -59,6 +59,8 @@ deploy-rs activates the same closure, which is a no-op too.
 | 218 | `firefox` | `10.0.46.218` | browser in a container, started by hand |
 | 219 | `immich` | `10.0.46.219` | photo library and database |
 | 212 | `kanidm` | `10.0.46.212` | identity provider (OIDC, LDAP) |
+| 220 | `singbox` | `10.0.46.220` | both halves of the public 443: VLESS+REALITY (TCP), Hysteria 2 (UDP) |
+| 221 | `wireguard` | `10.0.46.221` | WireGuard hub, the lab's own VPN |
 
 ## Adding a service
 
@@ -114,6 +116,7 @@ with a snapshot of the containers that hold state.
 | --- | --- |
 | [operations.md](docs/operations.md) | the commands, the two artifacts, and what breaks |
 | [caddy.md](docs/caddy.md) | the proxy and the route format |
+| [network.md](docs/network.md) | what is reachable from outside, the DNAT rules, cutovers |
 | [secrets.md](docs/secrets.md) | the store, the keys, how to reissue a token |
 | [identity.md](docs/identity.md) | Kanidm: accounts, invitations, groups |
 | [ups.md](docs/ups.md) | the UPS stack on the node, and PeaNUT |

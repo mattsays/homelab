@@ -48,6 +48,9 @@ them. Caddy's own errors still reach the journal at level ERROR.
 
 ## TLS
 
+The public surface is a few DNAT rules on the node, not this proxy: see
+[network.md](network.md).
+
 One wildcard certificate for `*.puccia.org` through ACME **DNS-01** on
 Cloudflare — there is no public HTTP endpoint, so the HTTP challenge is not
 available. The token is a sops secret, written to `/var/lib/acme/cloudflare.env`
