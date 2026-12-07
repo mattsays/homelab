@@ -61,6 +61,7 @@ deploy-rs activates the same closure, which is a no-op too.
 | 212 | `kanidm` | `10.0.46.212` | identity provider (OIDC, LDAP) |
 | 220 | `singbox` | `10.0.46.220` | both halves of the public 443: VLESS+REALITY (TCP), Hysteria 2 (UDP) |
 | 221 | `wireguard` | `10.0.46.221` | WireGuard hub, the lab's own VPN |
+| 240 | `romm` | `10.0.46.240` | ROM library, metadata and saves |
 
 ## Adding a service
 
@@ -121,4 +122,6 @@ with a snapshot of the containers that hold state.
 | [identity.md](docs/identity.md) | Kanidm: accounts, invitations, groups |
 | [ups.md](docs/ups.md) | the UPS stack on the node, and PeaNUT |
 | [immich.md](docs/immich.md) | the photo library, its backup and the cutover |
+| [romm.md](docs/romm.md) | the game library, the move off MariaDB and the old container |
+| [media.md](docs/media.md) | the four planes, the shared volume, and how the media stack moves |
 | [backup.md](docs/backup.md) | what is saved and how to restore it |

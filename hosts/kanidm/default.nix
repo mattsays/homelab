@@ -85,6 +85,55 @@
           "email"
         ];
       };
+
+      systems.oauth2.romm = {
+        displayName = "RomM";
+        # The callback RomM serves for the authorization code; Kanidm compares
+        # it character by character.
+        originUrl = "https://romm.puccia.org/api/oauth/openid";
+        originLanding = "https://romm.puccia.org/";
+        basicSecretFile = config.sops.secrets."romm_oidc_secret".path;
+
+        # The email is what lets RomM adopt the account that came over from
+        # the old database on the first login.
+        scopeMaps.idm_all_persons = [
+          "openid"
+          "profile"
+          "email"
+        ];
+      };
+
+      # The two *arr. Their callback is the one ASP.NET's OpenID Connect
+      # handler uses by default, and Kanidm compares it character by character.
+      systems.oauth2.sonarr = {
+        displayName = "Sonarr";
+        # The application trusts X-Forwarded-Proto from the proxy network, so it
+        # builds its redirect_uri over https and this is the only form it sends.
+        originUrl = "https://sonarr.puccia.org/signin-oidc";
+        originLanding = "https://sonarr.puccia.org/";
+        basicSecretFile = config.sops.secrets."sonarr_oidc_secret".path;
+
+        scopeMaps.idm_all_persons = [
+          "openid"
+          "profile"
+          "email"
+        ];
+      };
+
+      systems.oauth2.radarr = {
+        displayName = "Radarr";
+        # The application trusts X-Forwarded-Proto from the proxy network, so it
+        # builds its redirect_uri over https and this is the only form it sends.
+        originUrl = "https://radarr.puccia.org/signin-oidc";
+        originLanding = "https://radarr.puccia.org/";
+        basicSecretFile = config.sops.secrets."radarr_oidc_secret".path;
+
+        scopeMaps.idm_all_persons = [
+          "openid"
+          "profile"
+          "email"
+        ];
+      };
     };
   };
 
@@ -162,6 +211,21 @@
     mode = "0400";
   };
 
+  # Owned by the daemon: the provisioning runs as kanidm and reads these to
+  # register the clients. A root-only file is unreadable there, and the client
+  # simply never appears.
+  sops.secrets."sonarr_oidc_secret" = {
+    sopsFile = ./secrets.yaml;
+    owner = "kanidm";
+    mode = "0400";
+  };
+
+  sops.secrets."radarr_oidc_secret" = {
+    sopsFile = ./secrets.yaml;
+    owner = "kanidm";
+    mode = "0400";
+  };
+
   sops.secrets."immich_oidc_secret" = {
     sopsFile = ./secrets.yaml;
     key = "immich_oidc_secret";
@@ -173,6 +237,13 @@
     sopsFile = ./secrets.yaml;
     key = "hbox_oidc_secret";
     # read by the provisioning tool, which runs as this user
+    owner = "kanidm";
+    mode = "0400";
+  };
+
+  sops.secrets."romm_oidc_secret" = {
+    sopsFile = ./secrets.yaml;
+    key = "romm_oidc_secret";
     owner = "kanidm";
     mode = "0400";
   };

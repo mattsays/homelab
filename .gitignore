@@ -23,8 +23,21 @@ devenv.local.nix
 .pre-commit-config.yaml
 
 backblaze_passwd
+__pycache__
+# the filled copy of the media secrets: plaintext, local, never committed
+secrets/media.yaml
 # terranix output (symlink into the nix store) and build results
 tofu/config.tf.json
 result
 result-*
 tofu/terraform.tfstate*
+secrets/keys.nix
+
+# local nix cache used when the sandbox cannot write ~/.cache/nix
+.cache-nix/
+
+# Go build cache from the local silo build
+.gocache/
+
+# Go module cache from the local silo build
+.gomodcache/

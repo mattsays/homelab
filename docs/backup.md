@@ -16,7 +16,9 @@ its settings at every boot.
 The containers themselves are covered by the nightly PBS backup, which saves
 their root filesystem: that includes `/var/lib/homebox` (inventory and photos)
 and `/var/lib/ntfy-sh` (users, tokens, topic permissions), so those two do not
-need a restic repository of their own. `vaultwarden` keeps its B2 copy because
+need a restic repository of their own. RomM is the same: its PostgreSQL
+cluster, saves and covers are on the root filesystem, while the 48 GB ROM
+volume is `backup=false` and is not in the snapshot. `vaultwarden` keeps its B2 copy because
 it must survive the loss of the whole node, not just of a container.
 
 ## How a backup is made

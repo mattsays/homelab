@@ -14,9 +14,18 @@ let
     resource.proxmox_virtual_environment_container.${name} = {
       node_name = topology.node;
       vm_id = host.vmid;
-      unprivileged = true;
+      # One documented exception in the fleet: the kernel's nfsd is not
+      # namespaced, so a container that serves NFS cannot be unprivileged.
+      # A host asks for it in topology.nix and pays for it in review.
+      unprivileged = host.unprivileged or true;
 
-      features = [ { nesting = true; } ];
+      # `nesting` is for the container runtimes; `mount` is what allows an NFS
+      # mount inside the container at all, Proxmox refuses the type otherwise.
+      # One block, not two: the provider takes a single `features` and refuses
+      # a list of them.
+      features = [
+        ({ nesting = true; } // lib.optionalAttrs (host ? mountTypes) { mount = host.mountTypes; })
+      ];
       cpu = [ { cores = host.cores; } ];
       memory = [
         {
@@ -96,11 +105,18 @@ let
       # Extra volumes, e.g. the photo library. `backup` decides whether the
       # volume goes into the PBS snapshot; the library is kept out of it and
       # travels to Backblaze on its own.
-      mount_point = map (mp: {
-        volume = mp.volume;
-        path = mp.path;
-        backup = mp.backup or true;
-      }) host.mountPoints;
+      # `volume` is either an existing volume ID or a datastore ID; in the second
+      # case `size` allocates a new one, which is how a disposable volume is made
+      # for a rehearsal.
+      mount_point = map (
+        mp:
+        {
+          volume = mp.volume;
+          path = mp.path;
+          backup = mp.backup or true;
+        }
+        // lib.optionalAttrs (mp ? size) { inherit (mp) size; }
+      ) host.mountPoints;
     }
     // lib.optionalAttrs (host ? passthrough) {
       # Devices a container needs, e.g. /dev/net/tun for tailscaled. The mode

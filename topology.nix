@@ -239,6 +239,35 @@
       ];
     };
 
+    # --- RomM: replaces CT 127 (Docker + MariaDB) ------------------------
+    #
+    # The ROM library, the scraped metadata and the saves. The library is a
+    # 100 GB volume on data_1tb that already belongs to CT 127; it moves by
+    # being detached and re-attached, never copied: the datastore is at 96%
+    # and has no room for a second copy.
+    romm = {
+      vmid = 240;
+      ip = "10.0.46.240";
+      cores = 2;
+      # PostgreSQL, Redis, gunicorn with two workers, the RQ worker, the
+      # scheduler and the library watcher, in one container.
+      memory = 2048;
+      diskSize = "16G";
+      domain = "romm.puccia.org";
+      # The library and the database: neither is rebuilt by a deploy.
+      lifecycle = "persistent";
+      # CT 127's 100 GB volume, moved by being detached and re-attached. The
+      # throwaway volume the rehearsal ran on is replaced by this one in place
+      # (docs/romm.md).
+      mountPoints = [
+        {
+          volume = "data_1tb:vm-127-disk-0";
+          path = "/mnt/roms";
+          backup = false;
+        }
+      ];
+    };
+
     ddns = {
       vmid = 202;
       ip = "10.0.46.202";
@@ -248,6 +277,115 @@
       domain = "ddns.puccia.org";
       lifecycle = "ephemeral";
     };
+
+    # --- the media stack: one host per job (docs/media.md) ----------------
+    #
+    # The names end in -arr the way the applications do; the prefix says what
+    # each one is for, not what it plays.
+
+    mediarr = {
+      vmid = 230;
+      ip = "10.0.46.230";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "mediarr.puccia.org";
+      # Holds the library: 768 GB of media and the *arr databases' references.
+      # prevent_destroy is what makes an accidental replace impossible — the
+      # provider deletes mount point volumes together with the container.
+      lifecycle = "persistent";
+      # The only privileged container in the fleet: the kernel's nfsd is not
+      # namespaced, so an unprivileged container cannot be an NFS server.
+      # Nothing else runs here — no HTTP, no parser, no torrent client.
+      unprivileged = false;
+      # tailscaled would need /dev/net/tun, but the provider's device passthrough
+      # makes a *privileged* container refuse to start ("Device /dev/net/tun
+      # does not exist"), while the same entry works on an unprivileged one. It
+      # comes back only together with the tailnet block in hosts/mediarr, and it
+      # has to be solved differently there — or not at all.
+      # passthrough = [ "/dev/net/tun" ];
+      # The library volume, referenced by id. It was CT 105's: the swap was a
+      # change of volume id applied in place — no destroy, no copy.
+      mountPoints = [
+        {
+          # A throwaway volume, created by the provider as part of the container.
+          # The real one is referenced by its own id and swapped in place at the
+          # cutover — never through a destroy, because the provider deletes the
+          # mount point volumes together with the container.
+          volume = "data_1tb:vm-105-disk-0";
+          path = "/data";
+          backup = false;
+        }
+      ];
+      # mountPoints = [
+      #   {
+      #     volume = "data_1tb:vm-105-disk-0";
+      #     path = "/data";
+      #     backup = false;
+      #   }
+      # ];
+      startupOrder = 1;
+    };
+
+    downloadarr = {
+      vmid = 231;
+      ip = "10.0.46.231";
+      cores = 1;
+      memory = 1536;
+      diskSize = "8G";
+      domain = "downloadarr.puccia.org";
+      # holds the torrents' state and the *arr databases' download history
+      lifecycle = "persistent";
+      # Privileged because an unprivileged container cannot mount nfs at all on
+      # this kernel: the mount syscall is refused before it leaves the container,
+      # whatever the NFS version and whatever `features: mount=nfs` says.
+      unprivileged = false;
+      # WireGuard runs inside the container, in a namespace of its own. The
+      # device is created by the container itself (see hosts/downloadarr): the
+      # provider's passthrough refuses to *start* a privileged container
+      # ("Device /dev/net/tun does not exist"), the same on mediarr, while it
+      # works on an unprivileged one.
+      # passthrough = [ "/dev/net/tun" ];
+      # the library arrives over NFS from mediarr
+      mountTypes = [ "nfs" ];
+      startupOrder = 2;
+    };
+
+    controllarr = {
+      vmid = 232;
+      ip = "10.0.46.232";
+      cores = 1;
+      memory = 1024;
+      diskSize = "8G";
+      domain = "controllarr.puccia.org";
+      # TEMPORARY: recreated from scratch to test the declarative chain.
+      lifecycle = "ephemeral";
+      # Privileged because an unprivileged container cannot mount nfs on this
+      # kernel: the mount syscall is refused before it leaves the container,
+      # whatever the NFS version and whatever `features: mount=nfs` says.
+      unprivileged = false;
+      mountTypes = [ "nfs" ];
+      startupOrder = 3;
+    };
+
+    # playarr is skipped for this deployment: its host directory, the routes and
+    # the doc section stay, and re-enabling it is uncommenting this block. It is
+    # the one host that still needs its tailnet auth key.
+    #
+    # playarr = {
+    #   vmid = 233;
+    #   ip = "10.0.46.233";
+    #   cores = 2;
+    #   memory = 3072;
+    #   diskSize = "16G";
+    #   domain = "player.puccia.org";
+    #   lifecycle = "persistent";
+    #   unprivileged = false;
+    #   mountTypes = [ "nfs" ];
+    #   # Quick Sync: the node's Intel UHD encodes for the player, not the CPU.
+    #   passthrough = [ "/dev/dri/renderD128" ];
+    #   startupOrder = 4;
+    # };
 
   };
 }

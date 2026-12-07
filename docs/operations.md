@@ -52,6 +52,32 @@ unaffected: the template is ignored at plan time and matters only at creation.
 | Deploy fails right after creating a container | the container is still booting; the deploy app waits for a login, but a first boot can be slow |
 | `Host key verification failed` | a rebuilt container has a new host key; the deploy uses `StrictHostKeyChecking=accept-new` |
 | `dnsmasq: Address already in use` | since 26.11 `systemd-resolved` keeps TCP 53 on `127.0.0.53/.54`; bind dnsmasq to its external address |
+| `rpc.idmapd` pinned at 100% of a core in an NFSv4 client container | it kept a **deleted** `clnt*/idmap` pipe: the `clnt` directory is gone, the fd is not. `systemctl restart nfs-idmapd` clears it. Check with `ls -l /proc/$(pgrep -x rpc.idmapd)/fd` and look for `(deleted)` |
+
+### The idmapd spin
+
+An NFSv4 client creates one directory per server in `/run/rpc_pipefs/nfs`
+(`clntac1`, `clnt325a0`, …) and removes it when the mount goes away. On
+nfs-utils 2.6.2, if the directory is removed while `rpc.idmapd` is holding its
+`idmap` pipe, the daemon keeps the deleted inode and the poll loop never blocks
+again: 100% of one core, for as long as it runs, with no log line at all.
+
+The tell is the file descriptor, not `journalctl`:
+
+```bash
+pid=$(pgrep -x rpc.idmapd)
+ls -l /proc/$pid/fd | grep deleted     # clnt… and clnt…/idmap, both "(deleted)"
+ps -o stat= -p $pid                    # R, and a huge nonvoluntary_ctxt_switches
+```
+
+Many mount attempts make it likelier, so a `mount` loop is a cause as well as a
+symptom: `mount /mnt/x` on a directory that is already mounted **re-runs the
+mount**, and each run creates and tears down a client in `rpc_pipefs`. Guard
+such a retry with `mountpoint -q`.
+
+```bash
+systemctl restart nfs-idmapd           # the fix, ~0 impact with sec=sys
+```
 
 ## Rolling back
 

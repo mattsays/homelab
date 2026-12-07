@@ -23,6 +23,13 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # The media stack, declared: services, the WireGuard confinement and the
+    # settings sync that keeps indexers and applications in place.
+    nixarr = {
+      url = "github:rasmus-kirk/nixarr";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -32,6 +39,7 @@
       deploy-rs,
       terranix,
       sops-nix,
+      nixarr,
       ...
     }:
     let
@@ -46,6 +54,9 @@
           specialArgs = { inherit inputs; };
           modules = [
             sops-nix.nixosModules.sops
+            # Available everywhere, enabled per host: nixarr does nothing until
+            # nixarr.enable is set.
+            nixarr.nixosModules.default
             ./modules/base.nix
             ./hosts/${name}
             # The logical name from topology.nix; Proxmox owns the real

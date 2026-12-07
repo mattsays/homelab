@@ -33,13 +33,19 @@ keys:
   - &host219 age1na9d4gd2s9fufa0gk2y200us0l0j6j2zm20mszrg6tuyj6cjfgfqa25ypx
   - &host207 age1vzcpnkj4d7ls4w4kf2jwdu85gg0ggcdcqty7jz6phgp3aath0pcqydhpm3
   - &host220 age16s6xn7w8hu82rxjpkwa5tffx2r0d8f2aalnt0zx3f60ghxgv6s6sq8reuq
+  # the media stack, docs/media.md
+  - &host230 age16qs30dzz7fpyn9vyjhs878fl3d3e8n26t98mhnnnqpjlt63jsyksjr5nx2
+  - &host231 age1u5gue3exxevlf2s8cjkcrupyqzy6etke4zxhkmwr6q9df4mkqucsymw5qz
+  - &host232 age1pzq4t5k6jyqmekk386xw9myn66z7xxxgsjljafwnpdanstsrucuqtf0ap2
+  - &host233 age149crmktm0w7rfkegsxukl6ugq8rhf5t20melxzxa7086pnakhp0q4np8kv
   - &host221 age1lzd8y5glgrcrp5yr6eky6u2nmngpr0jgz5mxkvzrgcsjdmahc37svc7jq7
+  - &host240 age10ez2u0q0ss244ke000a4x6xh6am8myhxhc8kfsgp0zwn433lw9hqky0gec
 
 creation_rules:
   # One token for every agent: readable by every container, plus the deployer.
   - path_regex: secrets/beszel-token\.yaml$
     key_groups:
-      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205, *host206, *host207, *host208, *host209, *host210, *host212, *host213, *host214, *host215, *host216, *host217, *host218, *host219, *host220, *host221]
+      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205, *host206, *host207, *host208, *host209, *host210, *host212, *host213, *host214, *host215, *host216, *host217, *host218, *host219, *host220, *host221, *host230, *host231, *host232, *host233, *host240]
 
   # bootstrap material and anything only the deployer needs
   - path_regex: secrets/.*\.yaml$
@@ -83,3 +89,18 @@ creation_rules:
   - path_regex: hosts/wireguard/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host221]
+  - path_regex: hosts/mediarr/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host230]
+  - path_regex: hosts/downloadarr/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host231]
+  - path_regex: hosts/controllarr/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host232]
+  - path_regex: hosts/playarr/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host233]
+  - path_regex: hosts/romm/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host240]
