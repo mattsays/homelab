@@ -1,9 +1,7 @@
 # Identity
 
-Kanidm runs on CT 212 (`id.puccia.org`) and is meant to replace PocketID and
-LLDAP. It is not a drop-in replacement: identities, passkeys and OAuth clients
-do not export from either, so the old containers keep serving until every
-client has been re-registered here.
+Kanidm runs on CT 212 (`id.puccia.org`) and is the lab's identity provider:
+the OIDC clients of the services, the people and the groups.
 
 ## Two planes
 
@@ -130,13 +128,11 @@ The provider entry keeps the name `oidc2` (it identifies the
 | `clientSecret` | the same value as `beszel_oidc_secret` |
 
 `_params.settings.meta.appURL` is the public URL, and the `_externalAuths`
-row of the existing user was moved from the old Pocket ID subject to
-Kanidm's (`mattia@id.puccia.org`), so the login lands on the account that
-already exists instead of creating a second one.
+row ties the user to Kanidm's subject (`mattia@id.puccia.org`).
 
-The edit was made with `sqlite3` (from `nix shell nixpkgs#sqlite`) while the
-service was stopped; PocketBase reads the database at start. The app's
-`auth-methods` endpoint is the check:
+To change a provider entry, edit the database with `sqlite3` (from
+`nix shell nixpkgs#sqlite`) while the service is stopped: PocketBase reads the
+database at start. The app's `auth-methods` endpoint is the check:
 
 ```bash
 curl -s https://beszel.puccia.org/api/collections/users/auth-methods \

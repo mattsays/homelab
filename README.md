@@ -1,18 +1,24 @@
 <div align="center">
   <img src="assets/puccia.png" alt="puccia" width="300">
   <h1>PucciaLabs</h1>
-  <p>A homelab where every service is a NixOS container.<br>
-  One Proxmox node, no Ansible, nothing configured by hand.</p>
+  <p>One Proxmox node, one Nix flake.<br>
+  The whole homelab in code.</p>
 </div>
 
 ---
 
-The fleet is described in Nix, generated into Proxmox resources, and deployed
-atomically with automatic rollback. Adding a service is one entry in
-`topology.nix` and one directory under `hosts/` — no VM to click, no package to
-install on a host, no file to copy by hand.
+## What this is
 
-## The layers
+One Proxmox node (`puccia`) runs a fleet of NixOS containers: the reverse
+proxy, DNS, identity, media, backups and the rest. Every service is one
+directory under `hosts/` plus one entry in `topology.nix`, and this repository
+is the only place where the lab is described.
+
+Nothing is clicked in a web UI and nothing is configured by hand: the fleet is
+generated from `topology.nix`, deployed atomically with automatic rollback,
+and a lost container is rebuilt from the repository.
+
+## How it fits together
 
 | Layer | Tool | Lives in |
 | --- | --- | --- |
@@ -26,16 +32,21 @@ install on a host, no file to copy by hand.
 
 ```bash
 nix run                      # reconcile Proxmox, then deploy every host
-nix run .#deploy -- spoolman # same, but only that host
+nix run .#deploy -- immich    # same, but only that host
+nix run .#infra-apply         # only the containers
 ```
 
 The first half generates `config.tf.json` from `topology.nix`, runs
 `tofu apply`, and waits until the containers answer on SSH. The second half
-builds each system on a remote builder, copies the closure, and activates it —
-rolling back by itself if the new generation fails.
+builds each system on a remote builder, copies the closure, and activates it:
+if the new generation does not come up, deploy-rs restores the previous one.
 
 If nothing changed, nothing happens: a no-op plan prints *No changes* and
 deploy-rs activates the same closure, which is a no-op too.
+
+It needs a Nix installation with flakes, the sops age key of this machine (see
+[secrets.md](docs/secrets.md)), and network access to the Proxmox node and to
+the containers.
 
 ## The fleet
 
@@ -51,6 +62,7 @@ deploy-rs activates the same closure, which is a no-op too.
 | 208 | `homebox` | `10.0.46.208` | home inventory |
 | 209 | `scrutiny` | `10.0.46.209` | disk SMART history |
 | 210 | `myspeed` | `10.0.46.210` | speed test history |
+| 212 | `kanidm` | `10.0.46.212` | identity provider (OIDC, LDAP) |
 | 213 | `couchdb` | `10.0.46.213` | Obsidian sync database |
 | 214 | `tailscale` | `10.0.46.214` | tailnet node |
 | 215 | `exit` | `10.0.46.215` | tailnet exit node |
@@ -58,10 +70,13 @@ deploy-rs activates the same closure, which is a no-op too.
 | 217 | `peanut` | `10.0.46.217` | UPS dashboard (NUT) |
 | 218 | `firefox` | `10.0.46.218` | browser in a container, started by hand |
 | 219 | `immich` | `10.0.46.219` | photo library and database |
-| 212 | `kanidm` | `10.0.46.212` | identity provider (OIDC, LDAP) |
 | 220 | `singbox` | `10.0.46.220` | both halves of the public 443: VLESS+REALITY (TCP), Hysteria 2 (UDP) |
 | 221 | `wireguard` | `10.0.46.221` | WireGuard hub, the lab's own VPN |
 | 222 | `nextcloud` | `10.0.46.222` | file cloud, calendar, contacts, Deck, Notes |
+| 230 | `mediarr` | `10.0.46.230` | media library volume and its NFS export |
+| 231 | `downloadarr` | `10.0.46.231` | torrent client behind the VPN, Prowlarr, qui |
+| 232 | `controllarr` | `10.0.46.232` | Sonarr, Radarr, recyclarr |
+| 233 | `playarr` | `10.0.46.233` | Silo player |
 | 240 | `romm` | `10.0.46.240` | ROM library, metadata and saves |
 
 ## Adding a service
@@ -96,34 +111,35 @@ docs/                 the long form
 ## Secrets
 
 Values live encrypted in git, and each container decrypts its own with a key
-that is stable per VMID — so rebuilding a container does not change its identity.
+that is stable per VMID: rebuilding a container does not change its identity.
 The deploy writes only that key; sops-nix does the rest.
 
 The two keys a human must keep are the Mac's age key and an offline recovery
-key. If both are lost, the encrypted files stay encrypted: that is documented,
-with the scope each token needs to be reissued.
+key. If both are lost, the encrypted files stay encrypted.
 
-See [docs/secrets.md](docs/secrets.md).
+See [secrets.md](docs/secrets.md).
 
 ## Versions
 
 The fleet runs a released NixOS branch, currently **26.11**. `flake.lock` pins
 the exact revision, so `nix run` is reproducible: nothing moves until
-`nix flake update`. A release jump is a deliberate operation, one host at a time,
-with a snapshot of the containers that hold state.
+`nix flake update`. A release jump is a deliberate operation, one host at a
+time, with a snapshot of the containers that hold state.
 
 ## Docs
+
+The README is the map; these are the details.
 
 | | |
 | --- | --- |
 | [operations.md](docs/operations.md) | the commands, the two artifacts, and what breaks |
 | [caddy.md](docs/caddy.md) | the proxy and the route format |
-| [network.md](docs/network.md) | what is reachable from outside, the DNAT rules, cutovers |
+| [network.md](docs/network.md) | what is reachable from outside and the DNAT rules |
 | [secrets.md](docs/secrets.md) | the store, the keys, how to reissue a token |
 | [identity.md](docs/identity.md) | Kanidm: accounts, invitations, groups |
 | [ups.md](docs/ups.md) | the UPS stack on the node, and PeaNUT |
-| [immich.md](docs/immich.md) | the photo library, its backup and the cutover |
-| [romm.md](docs/romm.md) | the game library, the move off MariaDB and the old container |
-| [nextcloud.md](docs/nextcloud.md) | the file cloud, the move off Nextcloud AIO and the identity it keeps |
-| [media.md](docs/media.md) | the four planes, the shared volume, and how the media stack moves |
+| [immich.md](docs/immich.md) | the photo library and its backup |
+| [romm.md](docs/romm.md) | the game library and its backup |
+| [nextcloud.md](docs/nextcloud.md) | the file cloud, its identity and backup |
+| [media.md](docs/media.md) | the four media hosts, the shared volume, the VPN, the player |
 | [backup.md](docs/backup.md) | what is saved and how to restore it |

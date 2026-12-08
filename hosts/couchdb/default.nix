@@ -1,6 +1,5 @@
-# Obsidian's sync database. CouchDB 3.x with the data directory copied as is
-# from CT 114; the admin credential is the same hash the old instance had, so
-# clients keep working without a password reset.
+# Obsidian's sync database. CouchDB 3.x; the admin credential is a password
+# hash in sops, so clients keep working without a password reset.
 {
   config,
   ...

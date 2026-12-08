@@ -1,6 +1,6 @@
 # The exit node. It advertises 0.0.0.0/0 and ::/0, and that preference lives in
-# the state file copied from CT 110, together with the node identity — the
-# tailnet side already approved this node and does not need to see it again.
+# the saved node state, together with the node identity: the tailnet side
+# already approved this node and does not need to see it again.
 {
   ...
 }:

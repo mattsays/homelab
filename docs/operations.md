@@ -16,7 +16,7 @@ is created in seconds; the service arrives with the first deploy.
 
 ```bash
 nix run                          # reconcile Proxmox, then deploy everything
-nix run .#deploy -- spoolman     # same, but only that host
+nix run .#deploy -- immich      # same, but only that host
 nix run .#infra-apply            # only the containers
 ```
 

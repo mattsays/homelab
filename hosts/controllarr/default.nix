@@ -99,7 +99,7 @@ in
 
     # What a rebuilt instance needs before it can accept anything: without it
     # the first import lands in the container's own filesystem. The path is the
-    # one the old database already records, so a copied database stays valid.
+    # one the database records.
     rootFolders = [ "/data/tvshows" ];
     # The key the declarative pieces share: Prowlarr's applications, recyclarr,
     # cross-seed.
@@ -108,7 +108,7 @@ in
     # Authentication enabled, and the login is the identity provider's. These
     # values are written into config.xml before the application starts: the file
     # is read at startup, whereas a method set later through the API is kept in
-    # memory and reported back as the old one.
+    # memory and reported back as the previous one.
     # The same qBittorrent Prowlarr uses, in the tunnel's namespace.
     downloadClient = {
       name = "qBittorrent";
@@ -459,7 +459,7 @@ in
   # nobody else can know it.
   #
   # Both live in hosts/controllarr/secrets.yaml, encrypted to this host's VMID
-  # key. Use the values the old instance already has: Prowlarr registered those.
+  # key. Use the existing values: Prowlarr is registered with them.
   sops.secrets = {
     # cross-seed's own API key, so the daemon can be driven without a session.
     crossseed_apikey.sopsFile = ./secrets.yaml;

@@ -1,19 +1,16 @@
 # sing-box: both halves of the public 443.
 #
-# TCP is VLESS with REALITY (XTLS Vision), the handshake the xray container on
-# CT 136 served; UDP is Hysteria 2, the protocol CT 138 served. Two protocols,
-# two containers, one process: they cannot collide, the DNAT matches on the
-# protocol and the inbounds are separate listeners. Both containers are retired
-# — destroyed after the cutover — so this is now the only endpoint on 443.
+# TCP is VLESS with REALITY (XTLS Vision), UDP is Hysteria 2. Two protocols,
+# one process: they cannot collide, the DNAT matches on the protocol and the
+# inbounds are separate listeners.
 #
 # Caddy is not in the path for either. REALITY has no certificate at all — it
 # borrows the TLS session of the site in `handshake` — and Hysteria 2 presents
 # its own, on the name clients dial (ddns.puccia.org, the public A record of the
 # line), the same way the proxy and Kanidm get theirs.
 #
-# The public side is not in the flake: UDP 443 on 192.168.1.87 is DNATed to
-# this container by the Proxmox node's /etc/iptables/rules.v4, where TCP 443
-# goes to the Reality container.
+# The public side is not in the flake: 443 (TCP and UDP) on 192.168.1.87 is
+# DNATed to this container by the Proxmox node's /etc/iptables/rules.v4.
 { config, lib, ... }:
 let
   cert = "ddns.puccia.org";
@@ -26,10 +23,9 @@ in
       log.level = "warn";
 
       inbounds = [
-        # The TCP half. The UUID, the private key and the short id are the ones
-        # the xray container carries, so the public key in every client (pbk)
-        # and the credentials stay valid: the cutover changes an address, not
-        # a configuration.
+        # The TCP half. The UUID, the private key and the short id are the
+        # credentials the clients already have (the public key appears as pbk):
+        # change them and every client has to be reconfigured.
         {
           type = "vless";
           tag = "vless-in";
@@ -75,8 +71,7 @@ in
           users = [
             {
               name = "mattia";
-              # The password the old container carries, so a client that is
-              # already configured notices nothing at the cutover. The module
+              # The password the clients are configured with. The module
               # substitutes the file at start-up: it never reaches the store.
               password = {
                 _secret = config.sops.secrets."hysteria2_password".path;

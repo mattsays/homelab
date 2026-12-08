@@ -64,14 +64,12 @@
   # Those two lines are not in topology.nix; reapply them if CT 230 is
   # recreated.
   #
-  # The state of CT 105 ("media", 100.80.145.7) is already in secrets.yaml.
-  # CT 105 is stopped, so this container can take over that identity without
-  # two nodes answering with the same key. The state is seeded only on a fresh
-  # container; after that tailscaled owns the file.
+  # The node state is in secrets.yaml and is seeded only on a fresh container;
+  # after that tailscaled owns the file.
   sops.secrets."tailscale_state".sopsFile = ./secrets.yaml;
 
   systemd.services.tailscaled-state = {
-    description = "seed tailscaled with the identity of the media container";
+    description = "seed tailscaled with the saved node state";
     wantedBy = [ "multi-user.target" ];
     before = [ "tailscaled.service" ];
     # Only on a container that has never run tailscaled.

@@ -3,9 +3,8 @@
 # Proxmox node (cron) and posts to this API. Keep collector.enable = false.
 #
 # Scrutiny 0.10 still needs InfluxDB for the metrics; SQLite only holds the
-# settings and the device list. The module can run both in this container, which
-# is why the old InfluxDB (CT 108) is no longer needed. The history it had does
-# not come along: this instance starts empty.
+# settings and the device list. The module runs both in this container. The
+# SMART history starts empty and builds up from the collector.
 {
   ...
 }:
@@ -13,7 +12,7 @@
   services.scrutiny = {
     enable = true;
 
-    # InfluxDB inside this container: the alternative is depending on CT 108.
+    # InfluxDB inside this container: no external dependency for the metrics.
     influxdb.enable = true;
     collector.enable = false;
 

@@ -1,6 +1,5 @@
 # RomM: the ROM library, the metadata scraped for it and the saves uploaded
-# from the browser. Replaces CT 127, which ran the upstream Docker image with
-# MariaDB.
+# from the browser.
 #
 # The native package: gunicorn, the RQ worker and scheduler, the library
 # watcher, nginx for the frontend and the downloads, PostgreSQL and Redis, all
@@ -34,8 +33,8 @@
       ROMM_BASE_URL = "https://romm.puccia.org";
       ROMM_SESSION_SECURE_COOKIE = "true";
 
-      # The old compose enabled these three by hand and RomM defaults them
-      # off: without the flags those providers are simply never queried.
+      # RomM defaults these three off: without the flags those providers are
+      # never queried.
       HASHEOUS_API_ENABLED = "true";
       PLAYMATCH_API_ENABLED = "true";
       HLTB_API_ENABLED = "true";

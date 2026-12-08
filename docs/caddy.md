@@ -56,13 +56,13 @@ Cloudflare — there is no public HTTP endpoint, so the HTTP challenge is not
 available. The token is a sops secret, written to `/var/lib/acme/cloudflare.env`
 at activation.
 
-## Legacy routes
+## Routes outside the fleet
 
-The routes of services that are not NixOS hosts yet live in
-`hosts/caddy/routes.nix` and point at the old containers.
+`hosts/caddy/routes.nix` holds the routes of services that are not NixOS
+containers of the fleet: the Proxmox node, the music server, and PBS.
 
-`pbs` is the exception: its upstream is on the overlay network, and the proxy
-reaches it through the WireGuard interface declared in
-`hosts/caddy/default.nix` — the same address (`10.0.0.7`), peer and keepalive
-the old container carried. That is why the old proxy is no longer needed for
-it.
+`pbs` is the special one: its upstream is on the overlay network, and the proxy
+reaches it through the WireGuard interface (`wg0`, `10.0.0.7/32`) declared in
+`hosts/caddy/default.nix`. The tunnel belongs to this host, so nothing else is
+needed to reach `10.0.0.8:8007`; the certificate on the PBS side is self-signed,
+so it is not verified.

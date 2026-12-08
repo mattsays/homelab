@@ -86,8 +86,7 @@ in
     443
   ];
 
-  # The PBS link, copied from the old proxy (CT 121): the overlay address,
-  # the peer and the keepalive were in its /etc/wireguard/wg0.conf. Without
+  # The PBS link: the overlay address, the peer and the keepalive. Without
   # this interface pbs.puccia.org has no route to 10.0.0.8 and returns 502.
   sops.secrets."wg_private_key" = {
     sopsFile = ./secrets.yaml;

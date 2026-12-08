@@ -1,17 +1,12 @@
 # WireGuard hub: the lab's own VPN, independent of Tailscale.
 #
-# CT 120 did this in an unprivileged Debian container running the kernel
-# module — nothing exotic, and an unprivileged LXC can create a `wireguard`
-# interface as long as the module is loaded on the node. This host does the
-# same, with the interface declared instead of hand-written.
+# An unprivileged LXC can create a `wireguard` interface as long as the module
+# is loaded on the node, so the interface is declared here instead of
+# hand-written.
 #
-# The private key and the three preshared keys came across unchanged, so every
-# peer keeps its configuration: only the address it reaches changes.
-#
-# The WebUI that used to sit on wg.puccia.org is gone with the container. Peers
-# change rarely (the last edit was in April), and adding one is now an entry in
-# this file plus the peer's preshared key in secrets.yaml — reproducible, and
-# reviewed like everything else.
+# Peers change rarely, and adding one is an entry in this file plus the peer's
+# preshared key in secrets.yaml — reproducible, and reviewed like everything
+# else.
 { config, ... }:
 let
   psk = octet: config.sops.secrets."psk_${octet}".path;

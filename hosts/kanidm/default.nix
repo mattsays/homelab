@@ -94,8 +94,7 @@
         originLanding = "https://romm.puccia.org/";
         basicSecretFile = config.sops.secrets."romm_oidc_secret".path;
 
-        # The email is what lets RomM adopt the account that came over from
-        # the old database on the first login.
+        # RomM matches its account on the email claim.
         scopeMaps.idm_all_persons = [
           "openid"
           "profile"

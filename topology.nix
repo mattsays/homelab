@@ -53,8 +53,7 @@
       cores = 1;
       memory = 512;
       diskSize = "8G";
-      # temporary: becomes vw.puccia.org when the old instance is retired
-      domain = "vw2.puccia.org";
+      domain = "vw.puccia.org";
       # holds the vault database: never destroy
       lifecycle = "persistent";
     };
@@ -156,7 +155,7 @@
       memory = 512;
       diskSize = "8G";
       domain = "exit.puccia.org";
-      # advertises itself as an exit node: same identity as CT 110
+      # advertises itself as an exit node
       lifecycle = "persistent";
       passthrough = [ "/dev/net/tun" ];
     };
@@ -175,8 +174,7 @@
     singbox = {
       vmid = 220;
       ip = "10.0.46.220";
-      # QUIC runs in userspace: one core was already the next suspect on the
-      # container this host replaces.
+      # QUIC runs in userspace: give it two cores, not one.
       cores = 2;
       memory = 512;
       diskSize = "8G";
@@ -239,11 +237,9 @@
       ];
     };
 
-    # --- Nextcloud: replaces CT 124 (Nextcloud AIO) ----------------------
+    # --- Nextcloud --------------------------------------------------------
     #
-    # The file cloud. The user data is a volume of its own: it is copied from
-    # CT 124's at the cutover (1.1 GB), so the old container stays complete
-    # until the new one is verified (docs/nextcloud.md).
+    # The file cloud. The user data is a volume of its own (docs/nextcloud.md).
     nextcloud = {
       vmid = 222;
       ip = "10.0.46.222";
@@ -255,9 +251,7 @@
       lifecycle = "persistent";
       mountPoints = [
         {
-          # A fresh volume on data_ssd: the old 100 GB one stays with CT 124
-          # for the rollback and is released afterwards. Thin provisioned, so
-          # only the used blocks are allocated.
+          # The user data volume on data_ssd.
           volume = "data_ssd";
           size = "40G";
           path = "/mnt/ncdata";
@@ -268,12 +262,10 @@
       ];
     };
 
-    # --- RomM: replaces CT 127 (Docker + MariaDB) ------------------------
+    # --- RomM -------------------------------------------------------------
     #
     # The ROM library, the scraped metadata and the saves. The library is a
-    # 100 GB volume on data_1tb that already belongs to CT 127; it moves by
-    # being detached and re-attached, never copied: the datastore is at 96%
-    # and has no room for a second copy.
+    # 100 GB volume on data_1tb (docs/romm.md).
     romm = {
       vmid = 240;
       ip = "10.0.46.240";
@@ -285,9 +277,8 @@
       domain = "romm.puccia.org";
       # The library and the database: neither is rebuilt by a deploy.
       lifecycle = "persistent";
-      # CT 127's 100 GB volume, moved by being detached and re-attached. The
-      # throwaway volume the rehearsal ran on is replaced by this one in place
-      # (docs/romm.md).
+      # The library volume. Its Proxmox id keeps the VMID it was created
+      # under; the volume was re-attached, never copied.
       mountPoints = [
         {
           volume = "data_1tb:vm-127-disk-0";
@@ -333,26 +324,16 @@
       # comes back only together with the tailnet block in hosts/mediarr, and it
       # has to be solved differently there — or not at all.
       # passthrough = [ "/dev/net/tun" ];
-      # The library volume, referenced by id. It was CT 105's: the swap was a
-      # change of volume id applied in place — no destroy, no copy.
       mountPoints = [
         {
-          # A throwaway volume, created by the provider as part of the container.
-          # The real one is referenced by its own id and swapped in place at the
-          # cutover — never through a destroy, because the provider deletes the
-          # mount point volumes together with the container.
+          # The library volume, referenced by id. Never change it through a
+          # destroy: the provider deletes mount point volumes together with
+          # the container.
           volume = "data_1tb:vm-105-disk-0";
           path = "/data";
           backup = false;
         }
       ];
-      # mountPoints = [
-      #   {
-      #     volume = "data_1tb:vm-105-disk-0";
-      #     path = "/data";
-      #     backup = false;
-      #   }
-      # ];
       startupOrder = 1;
     };
 
@@ -387,7 +368,6 @@
       memory = 1024;
       diskSize = "8G";
       domain = "controllarr.puccia.org";
-      # TEMPORARY: recreated from scratch to test the declarative chain.
       lifecycle = "ephemeral";
       # Privileged because an unprivileged container cannot mount nfs on this
       # kernel: the mount syscall is refused before it leaves the container,
@@ -407,11 +387,10 @@
       lifecycle = "persistent";
       unprivileged = false;
       mountTypes = [ "nfs" ];
-      # Quick Sync cannot be passed through here: the container must stay
-      # privileged to mount NFS, and Proxmox refuses device passthrough on a
-      # privileged container ("Device /dev/dri/renderD128 does not exist").
-      # The player therefore transcodes on the CPU. Revisit if the NFS mount
-      # moves to the host or the container becomes unprivileged.
+      # Privileged for the NFS mount, like the other media hosts. /dev/net/tun
+      # and /dev/dri are bind-mounted by hand in /etc/pve/lxc/233.conf, because
+      # Proxmox refuses device passthrough on a privileged container; with
+      # Quick Sync available Silo transcodes on the iGPU (docs/media.md).
       startupOrder = 4;
     };
 

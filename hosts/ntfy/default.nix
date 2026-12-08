@@ -1,8 +1,8 @@
 # Push notifications for the fleet: every other host may talk to it.
 #
-# The old container (CT 103) kept real users and tokens in /var/lib/ntfy/user.db,
-# so this one is persistent and that file is copied in after the first boot. The
-# settings mirror its server.yml: same base-url, behind-proxy, upstream ntfy.sh.
+# The users and tokens live in /var/lib/ntfy-sh/user.db, so this host is
+# persistent. base-url, behind-proxy and upstream ntfy.sh are the settings the
+# clients expect.
 {
   ...
 }:
@@ -24,9 +24,8 @@
       upstream-base-url = "https://ntfy.sh";
       cache-duration = "48h";
 
-      # auth-file stays at the module default, /var/lib/ntfy-sh/user.db, which
-      # is where the old database is copied. Access is left as read-write by
-      # default, the same policy the old instance ran with.
+      # auth-file stays at the module default, /var/lib/ntfy-sh/user.db.
+      # Access is left read-write, as the clients expect.
     };
   };
 

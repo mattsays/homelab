@@ -1,10 +1,8 @@
 # The egress plane, on nixarr: the torrent client and the indexers, inside the
 # tunnel. Nothing here plays anything.
 #
-# The split from the old container is still the point — this host is the one
-# that talks to the internet — but the services themselves are no longer
-# hand-wired: nixarr declares them, confines qBittorrent to a WireGuard
-# namespace, and syncs Prowlarr's indexers through its API.
+# nixarr declares the services, confines qBittorrent to a WireGuard namespace,
+# and syncs Prowlarr's indexers through its API.
 { config, lib, pkgs, inputs, ... }:
 let
 

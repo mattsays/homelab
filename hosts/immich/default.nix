@@ -44,9 +44,9 @@
   systemd.services.immich-server.unitConfig.RequiresMountsFor = [ "/mnt/cloud/library" ];
 
   # --- offsite backup -----------------------------------------------------
-  # Same repository and policy as the old container: a logical dump of the
-  # database inside the library, then restic to the B2 bucket. Thumbs and
-  # encoded videos are skipped because they are rebuilt from the originals.
+  # A logical dump of the database inside the library, then restic to the B2
+  # bucket. Thumbs and encoded videos are skipped because they are rebuilt from
+  # the originals.
   sops.secrets."immich_oidc_client_secret" = {
     sopsFile = ./secrets.yaml;
     key = "oidc_client_secret";
@@ -130,8 +130,7 @@
       dump=/mnt/cloud/library/database-backup/immich-database.dump
       runuser -u postgres -- pg_dump -Fc --no-owner immich > "$dump"
 
-      # --host keeps the snapshot group identical to the old container's, so
-      # the new backups land in the same retention group.
+      # --host keeps every snapshot in one retention group.
       restic backup --host immich /mnt/cloud/library \
         --exclude /mnt/cloud/library/thumbs \
         --exclude /mnt/cloud/library/encoded-video
@@ -149,7 +148,7 @@
   # Pruning is its own weekly job: it touches the whole repository, and there
   # is no reason to pay for that every night.
   systemd.services.immich-prune = {
-    description = "Immich: forget old Backblaze snapshots and prune";
+    description = "Immich: forget expired Backblaze snapshots and prune";
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
     path = [ pkgs.restic ];

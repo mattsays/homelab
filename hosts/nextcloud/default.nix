@@ -1,18 +1,12 @@
 # Nextcloud: the file cloud, natively on NixOS.
 #
-# Replaces CT 124, which ran Nextcloud All-in-One: a master container that
-# pulled and managed Apache, PHP, PostgreSQL, Redis, imaginary and the push
-# daemon as Docker containers. Here the same pieces are systemd units from the
-# release: nginx, php-fpm, PostgreSQL, Redis and notify_push.
+# The pieces are systemd units from the release: nginx, php-fpm, PostgreSQL,
+# Redis and notify_push.
 #
-# The user data is a Proxmox volume (topology.nix), copied from CT 124 at the
-# cutover: the layout the database stores (one directory per user id,
-# appdata_*) is kept as it is, and the old container stays untouched for the
-# rollback.
+# The user data is a Proxmox volume (topology.nix): the layout the database
+# stores (one directory per user id, appdata_*) is kept as it is.
 #
-# Identity is Kanidm over OIDC (user_oidc). The old instance used LLDAP, whose
-# internal ids were UUIDs and named the data directories; the ids are renamed
-# to the Kanidm account names, so a login adopts the old account
+# Identity is Kanidm over OIDC (user_oidc), with the account name as the uid
 # (docs/nextcloud.md).
 {
   config,
@@ -21,15 +15,14 @@
   ...
 }:
 let
-  # Attached by Proxmox at the path the old instance used.
+  # Attached by Proxmox; the database refers to this exact path.
   dataVolume = "/mnt/ncdata";
 in
 {
   services.nextcloud = {
     enable = true;
 
-    # Nextcloud moves one major at a time: the migration from 32 went 33,
-    # 34, 35, one deploy each. A future bump is the same, alone in its deploy
+    # Nextcloud moves one major at a time: one deploy per major, never two
     # (docs/nextcloud.md).
     package = pkgs.nextcloud35;
 
@@ -37,23 +30,22 @@ in
     # TLS ends at Caddy; nginx listens on 80 and is told the request is https.
     https = true;
 
-    # The old AIO allowed 16 GB uploads (post_max_size and
-    # upload_max_filesize); the same limit here.
+    # 16 GB uploads (post_max_size and upload_max_filesize).
     maxUploadSize = "16G";
     fastcgiTimeout = 3600;
 
     # config.php and the store apps stay on the root filesystem, where the PBS
     # snapshot covers them. The data folder is the volume, set below: the
-    # module's default would be ${datadir}/data, but the old instance used
-    # /mnt/ncdata and the database refers to that exact path in oc_storages.
+    # module's default would be ${datadir}/data, but the database refers to
+    # /mnt/ncdata in oc_storages.
     datadir = "/var/lib/nextcloud";
 
     config = {
       dbtype = "pgsql";
       dbname = "nextcloud";
       dbuser = "nextcloud";
-      # No dbtableprefix: the old database uses Nextcloud's default oc_, and
-      # the option is deprecated for anything but a custom prefix.
+      # No dbtableprefix: Nextcloud's default oc_ is what the database uses,
+      # and the option is deprecated for anything but a custom prefix.
     };
     database.createLocally = true;
 
@@ -63,13 +55,12 @@ in
     };
     configureRedis = true;
 
-    # The only preview generator the old instance had beyond PHP's own
-    # providers. The module wires the service and the provider list.
+    # Imaginary is the preview generator beyond PHP's own providers. The
+    # module wires the service and the provider list.
     imaginary.enable = true;
 
-    # The apps the old instance had from the app store, plus the OIDC login
-    # backend. The ids are the ones the database already knows; the versions
-    # come with the release.
+    # The apps plus the OIDC login backend. The ids are the ones the database
+    # knows; the versions come with the release.
     extraApps = {
       inherit (pkgs.nextcloud35Packages.apps)
         calendar
@@ -84,9 +75,8 @@ in
     appstoreEnable = false;
 
     # The push daemon: the app and the nginx /push/ location. Its setup
-    # command tests the public name through the proxy, so it can only pass
-    # once Caddy points here: it is turned on at the cutover, not before
-    # (docs/nextcloud.md).
+    # command tests the public name through the proxy, so it needs Caddy to
+    # point here (docs/nextcloud.md).
     notify_push = {
       enable = true;
       package = pkgs.nextcloud-notify_push;
@@ -109,18 +99,18 @@ in
       overwriteprotocol = "https";
       overwrite.cli.url = "https://cloud.puccia.org/";
 
-      # The volume, exactly where the old instance had it: the local storage
-      # ids in the database (local::/mnt/ncdata/) are paths, and moving them
-      # would orphan appdata and anything outside a user's home.
+      # The volume: the local storage ids in the database
+      # (local::/mnt/ncdata/) are paths, and moving them would orphan appdata
+      # and anything outside a user's home.
       datadirectory = dataVolume;
 
       # Kanidm returns preferred_username as "mattia@id.puccia.org"; the
-      # account id is the bare name, which is what the old accounts were
-      # renamed to. The app applies this to the mapped uid before using it.
+      # account id is the bare name. The app applies this to the mapped uid
+      # before using it.
       user_oidc.user_id_regexp = "/^([^@]+)@/";
 
-      # Carried from the old config.php: the same behaviour as the AIO
-      # instance, not the module's defaults.
+      # Values the database and the clients depend on: not the module's
+      # defaults.
       maintenance_window_start = 1;
       loglevel = 2;
       log_type = "syslog";
@@ -136,8 +126,7 @@ in
       default_phone_region = "IT";
     };
 
-    # Values from the old config.php that the database depends on: stored
-    # credentials (the LDAP bind password among them) are encrypted with
+    # Values the database depends on: stored credentials are encrypted with
     # 'secret', and local password hashes are salted with 'passwordsalt'.
     # They are read from sops at start, never written to the store.
     secrets = {
@@ -147,15 +136,13 @@ in
     };
   };
 
-  # PostgreSQL is local. 17 is the version the AIO database ran (17.9), so the
-  # old dump restores into it directly; a later upgrade is its own step.
+  # PostgreSQL is local, pinned to 17: the database was created by 17, so a
+  # major upgrade is its own step.
   services.postgresql.package = pkgs.postgresql_17;
 
-  # Proxmox mounts the volume root-owned. The first boot installs a fresh
-  # instance into it, so it has to belong to the service before that runs;
-  # only the directory itself is touched, never its contents.
-  # The marker Nextcloud checks before it starts (the old volume already has
-  # one; this is for the first boot, before the data is copied).
+  # Proxmox mounts the volume root-owned, so the directory has to belong to
+  # the service before Nextcloud starts; only the directory itself is touched,
+  # never its contents. .ncdata is the marker Nextcloud checks before starting.
   systemd.tmpfiles.rules = [
     "d ${dataVolume} 0750 nextcloud nextcloud -"
     "f ${dataVolume}/.ncdata 0640 nextcloud nextcloud - # Nextcloud data directory"
@@ -173,15 +160,14 @@ in
   };
 
   # --- identity --------------------------------------------------------
-  # Kanidm is the only login. The provider lives in the database (appconfig,
-  # like the old LDAP settings did), and NixOS has no option for an app's
-  # database settings: nextcloud-setup already runs as the service user with
-  # config.php's credentials, so its postStart upserts the provider after
-  # every upgrade, and a rebuilt container comes back the same.
+  # Kanidm is the only login. The provider lives in the database (appconfig),
+  # and NixOS has no option for an app's database settings: nextcloud-setup
+  # already runs as the service user with config.php's credentials, so its
+  # postStart upserts the provider after every upgrade, and a rebuilt
+  # container comes back the same.
   #
   # The uid is the Kanidm account name: Kanidm appends @<domain> to the
-  # preferred_username claim, so the regexp in settings below strips it, and a
-  # login adopts the old account once its id has been renamed to match
+  # preferred_username claim, so the regexp in settings below strips it
   # (docs/nextcloud.md).
   systemd.services.nextcloud-setup.postStart = ''
     ${lib.getExe config.services.nextcloud.occ} app:disable user_ldap || true
@@ -197,9 +183,8 @@ in
   '';
 
   # --- secrets ---------------------------------------------------------
-  # The three legacy config values, the OIDC client secret, and the Backblaze
-  # credentials of the existing restic repository (the bucket the AIO backup
-  # wrote to).
+  # The three config values the database depends on, the OIDC client secret,
+  # and the Backblaze credentials of the restic repository.
   sops.secrets = {
     nextcloud_secret.sopsFile = ./secrets.yaml;
     nextcloud_instanceid.sopsFile = ./secrets.yaml;
@@ -218,9 +203,9 @@ in
   };
 
   # --- offsite backup --------------------------------------------------
-  # The same repository, bucket and password the old backup used, so the
-  # snapshots continue in one history. The database is dumped first: the
-  # volume alone is not a consistent copy of a running instance.
+  # The restic repository, its bucket and its password. The database is
+  # dumped first: the volume alone is not a consistent copy of a running
+  # instance.
   sops.templates."nextcloud-restic.env" = {
     content = ''
       AWS_ACCESS_KEY_ID=${config.sops.placeholder."b2_key_id"}

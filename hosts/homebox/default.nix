@@ -1,5 +1,4 @@
-# Home inventory. Replaces CT 133, keeping the same two hostnames and the same
-# OIDC client, so the PocketID callback URL does not change with the move.
+# Home inventory, served on its hostnames with a Kanidm OIDC client.
 #
 # The database and the item photos live under /var/lib/homebox; the container is
 # persistent because losing them means losing the inventory itself. There is no
@@ -14,8 +13,8 @@
     enable = true;
 
     settings = {
-      # The module's defaults assume the upstream image; these are the settings
-      # the old container ran with.
+      # The module's defaults assume the upstream image; these are the
+      # settings this deployment needs.
       HBOX_WEB_HOST = "0.0.0.0";
       HBOX_WEB_PORT = "3100";
       HBOX_WEB_MAX_FILE_UPLOAD = "10";

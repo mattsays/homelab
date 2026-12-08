@@ -42,12 +42,12 @@ address:
 -A FORWARD -s 10.0.46.220/32 -o vmbr0 -p udp --sport 443 -m conntrack --ctstate ESTABLISHED -j ACCEPT
 ```
 
-If a cutover changes only the DNAT, packets are translated and then dropped: the
+If a switch changes only the DNAT, packets are translated and then dropped: the
 service looks broken from outside while it answers perfectly on the LAN. The
 `--dport` in `FORWARD` is the port *after* translation (443), never the public
-one, which is why these two lines can be written before a cutover and reused.
+one, which is why these two lines can be written before a switch and reused.
 
-## Cutting a UDP endpoint over
+## Moving a UDP endpoint
 
 Both endpoints run at once, on different addresses, and nothing collides: ports
 only conflict inside the same network namespace.
@@ -62,7 +62,7 @@ only conflict inside the same network namespace.
    lines above, then:
 
    ```bash
-   cp -a /etc/iptables/rules.v4 /etc/iptables/rules.v4.pre-cutover
+   cp -a /etc/iptables/rules.v4 /etc/iptables/rules.v4.pre-switch
    iptables-restore --test < /etc/iptables/rules.v4   # syntax, no effect
    netfilter-persistent reload
    ```
@@ -74,7 +74,7 @@ Rollback is the same three commands with the backup, plus `pct start`. The
 `FORWARD` rules of the old address are deliberately left in place until the
 container is destroyed: they are inert and they make the rollback one step.
 
-To rehearse a cutover without touching production, publish the new container on
+To rehearse a switch without touching production, publish the new container on
 a spare public port instead (a second DNAT on 4443 to `10.0.46.220:443`, plus
 the matching rule on the router) and point the client at that port. That path
 does require the router change; the internal test above does not.

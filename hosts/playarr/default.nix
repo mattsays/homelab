@@ -4,8 +4,7 @@
 # Silo runs as the upstream omnibus image, started by Podman through
 # virtualisation.oci-containers. The image is the supported distribution and it
 # carries the whole server: the web app and API, PostgreSQL 18 with pgvector,
-# and Redis. The previous native build reproduced the upstream Dockerfile by
-# hand and is gone with the image it replaced.
+# and Redis.
 {
   config,
   lib,
@@ -138,11 +137,10 @@ in
     ];
   };
 
-  # The remote library arrives over the tailnet. `playarr` is a *new* node: its
-  # tailscaled state is stored encrypted in secrets.yaml (key `tailscale_state`)
-  # and seeded only on a fresh container by `tailscaled-state` — the same
-  # pattern as hosts/mediarr. The state is the node's persistent credential; no
-  # auth key is stored.
+  # The remote library arrives over the tailnet. The tailscaled state is stored
+  # encrypted in secrets.yaml (key `tailscale_state`) and seeded only on a fresh
+  # container by `tailscaled-state` — the same pattern as hosts/mediarr. The
+  # state is the node's persistent credential; no auth key is stored.
   #
   # Proxmox refuses device_passthrough on this privileged container (it needs
   # the privilege to mount NFS). /dev/net/tun is therefore bind-mounted by hand
@@ -162,7 +160,7 @@ in
   # The iGPU is not passed through by the provider (it refuses the device on a
   # privileged container), so /dev/dri is bind-mounted by hand in
   # /etc/pve/lxc/233.conf. With that in place Silo uses Quick Sync; the host
-  # packages stay so vainfo and the drivers are testable on the host itself.
+  # packages keep the Intel drivers available for a test from the host userspace.
   hardware.graphics = {
     enable = true;
     extraPackages = with pkgs; [

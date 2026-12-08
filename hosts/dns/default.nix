@@ -10,7 +10,7 @@ let
   };
 
   # Not derivable from anything: the Proxmox node and two peers on another
-  # network. This is the part that shrinks as services migrate.
+  # network.
   infrastructure = {
     "host.puccia.org" = "10.0.46.1";
     "oracle.puccia.org" = "10.0.0.8";

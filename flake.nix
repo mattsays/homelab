@@ -65,8 +65,8 @@
           ];
         };
 
-      # The workstation dev shell still ships the tools for the legacy tree
-      # (Ansible, OpenTofu) while the containers are being migrated.
+      # The workstation dev shell ships the tools used outside the fleet
+      # (Ansible for ansible/, OpenTofu for tofu/).
       systems = [
         "aarch64-darwin"
         "x86_64-linux"
@@ -113,7 +113,7 @@
       #
       #   nix run                               # everything
       #   nix run .#deploy-all                  # everything
-      #   nix run .#deploy -- spoolman          # reconcile, then deploy one service
+      #   nix run .#deploy -- immich            # reconcile, then deploy one service
       #   nix run .#infra-apply                 # only the containers, no deploy
       apps = forAllSystems (
         system:
