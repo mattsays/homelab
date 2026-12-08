@@ -55,30 +55,41 @@
   ];
 
   # --- the tailnet --------------------------------------------------------
-  # Off until the real cutover, on purpose: this container would take over the
-  # identity of CT 105 ("media", 100.80.145.7), and two machines answering with
-  # the same node key make the node flap. Uncomment when 105 is stopped for good.
-#   sops.secrets."tailscale_state".sopsFile = ./secrets.yaml;
-#
-#   systemd.services.tailscaled-state = {
-#     description = "seed tailscaled with the identity of the media container";
-#     wantedBy = [ "multi-user.target" ];
-#     before = [ "tailscaled.service" ];
-#     # Only on a container that has never run tailscaled.
-#     unitConfig.ConditionPathExists = "!/var/lib/tailscale/tailscaled.state";
-#     serviceConfig = {
-#       Type = "oneshot";
-#       RemainAfterExit = true;
-#     };
-#     script = ''
-#       install -d -m 0700 /var/lib/tailscale
-#       install -m 0600 ${config.sops.secrets."tailscale_state".path} /var/lib/tailscale/tailscaled.state
-#     '';
-#   };
-#
-#   services.tailscale = {
-#     enable = true;
-#     openFirewall = true;
-#   };
+  # Proxmox refuses device_passthrough on this privileged container, so
+  # /dev/net/tun is bind-mounted by hand in /etc/pve/lxc/230.conf:
+  #
+  #   lxc.mount.entry: /dev/net/tun dev/net/tun none bind,create=file 0 0
+  #   lxc.cgroup2.devices.allow: c 10:200 rwm
+  #
+  # Those two lines are not in topology.nix; reapply them if CT 230 is
+  # recreated.
+  #
+  # The state of CT 105 ("media", 100.80.145.7) is already in secrets.yaml.
+  # CT 105 is stopped, so this container can take over that identity without
+  # two nodes answering with the same key. The state is seeded only on a fresh
+  # container; after that tailscaled owns the file.
+  sops.secrets."tailscale_state".sopsFile = ./secrets.yaml;
+
+  systemd.services.tailscaled-state = {
+    description = "seed tailscaled with the identity of the media container";
+    wantedBy = [ "multi-user.target" ];
+    before = [ "tailscaled.service" ];
+    # Only on a container that has never run tailscaled.
+    unitConfig.ConditionPathExists = "!/var/lib/tailscale/tailscaled.state";
+    path = [ pkgs.coreutils ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      install -d -m 0700 /var/lib/tailscale
+      install -m 0600 ${config.sops.secrets."tailscale_state".path} /var/lib/tailscale/tailscaled.state
+    '';
+  };
+
+  services.tailscale = {
+    enable = true;
+    openFirewall = true;
+  };
 
 }

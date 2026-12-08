@@ -10,5 +10,5 @@
 # 8080 is the web app and the Silo API; 8096 is the Jellyfin-compatible API,
 # which no route publishes here (clients reach it on the LAN address).
 {
-  # "player.puccia.org" = "10.0.46.233:8080";
+  "player.puccia.org" = "10.0.46.233:8080";
 }

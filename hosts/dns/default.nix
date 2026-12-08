@@ -9,11 +9,10 @@ let
     "dns.puccia.org" = topology.hosts.dns.ip;
   };
 
-  # Not derivable from anything: the Proxmox node, a legacy container, and two
-  # peers on another network. This is the part that shrinks as services migrate.
+  # Not derivable from anything: the Proxmox node and two peers on another
+  # network. This is the part that shrinks as services migrate.
   infrastructure = {
     "host.puccia.org" = "10.0.46.1";
-    "media.puccia.org" = "10.0.46.105";
     "oracle.puccia.org" = "10.0.0.8";
     "rustico.puccia.org" = "10.0.0.5";
   };

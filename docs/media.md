@@ -314,69 +314,85 @@ inside the namespace: same unit, one more DNAT.
 
 ## The player
 
-One player: Silo, built from source by `pkgs/silo` and run by the native
-`modules/silo` service.
+One player: Silo, running as the upstream omnibus image and started by Podman
+through `virtualisation.oci-containers`.
 
 | | what it is | what it costs |
 | --- | --- | --- |
-| `pkgs/silo` | upstream `silo-server` at the commit of the image digest this host used before (`fc8712…`, build 3277), built with nixpkgs `buildGoModule` around a separate frontend derivation | a package to keep alive: Node/pnpm frontend, CGO against libvips, and a runtime Node for the Jellyfin Web installer |
+| the image | `ghcr.io/silo-server/silo-server`, pinned by digest to `d9d76a5f…`: Silo, PostgreSQL 18 with pgvector and Redis in one container | an upstream image to keep pinned; the database and cache are inside it, so a restore is a dump, not a dataset |
+| the declaration | one JSON deployment document written by `pkgs.writeText`, mounted read-only and read through `SILO_CONFIG_FILE`; `silo.auth.oidc` 0.3.0 is the only plugin | a plugin pin to bump by hand |
 
-`buildGoModule` alone would not produce the server: the Go binary embeds
-`web/dist` and links libvips. The derivation therefore builds the frontend first
-(Node 24, pnpm 10, the upstream `pnpm run build` including its typecheck) and
-copies it into the Go build, mirroring the upstream Dockerfile. The source is
-pinned to the same revision as the previous image, not to `main`.
+The NixOS host no longer builds Silo. The previous native service reproduced
+the upstream Dockerfile — a Node/pnpm frontend embedded in the Go binary, CGO
+against libvips, a runtime Node for the Jellyfin Web installer — and the omnibus
+image is what upstream supports for a new installation. The native package and
+module are gone with it.
 
-The NFS exports are mounted under `/mnt/media` — the native equivalent of the
-Compose `MEDIA_CONTAINER_ROOT`, set by `services.silo.mediaDir` — so the
-libraries' stored paths stay stable across restarts.
+The NFS exports are mounted under `/mnt/media`, which is both the host path and
+the container path (`MEDIA_ROOT` and `MEDIA_CONTAINER_ROOT`), so the libraries'
+stored paths stay stable.
 
 What Silo gets right:
 
-- **One build, pinned by commit** (`fc8712…`), never by branch: it is pre-1.0
-  and the upstream warns that the database may migrate under you.
+- **One image, pinned by digest** (`d9d76a5f…`), never by `latest`: it is
+  pre-1.0 and the upstream warns that the database may migrate under you.
 - **Jellyfin/Emby-compatible API** (`JF_PORT=8096`), so Infuse, Findroid and
   VidHub keep working, and it imports watch history from Jellyfin.
-- **The database is native.** `services.postgresql` (18, with `pgvector`) and
-  `services.redis.servers` replace the two services bundled in the image: the
-  dump is a `pg_dump` like Immich's, and the server holds nothing that would
-  hurt to lose. The service connects over the Unix socket as the `silo` user, so
-  peer authentication applies and there is no database password to distribute.
-- **`SECRET_KEY`** encrypts stored credentials and cannot be recovered. It is
-  a sops secret (`silo_secret_key` in `hosts/playarr/secrets.yaml`) read through
-  `SECRET_KEY_FILE`; if that file does not exist yet, the module generates a
-  first-boot key under `/var/lib/silo`. Either way it **must be in the backup**.
-- **Plugins are declared, not clicked.** `modules/silo` renders one deployment
-  document from `services.silo.plugins` (plus the structured `services.silo.oidc`
-  entry) and points `SILO_CONFIG_FILE` at it; adding another official plugin is
-  another attribute in that set, not a click in the admin UI. `silo.auth.oidc`
-  is the only plugin enabled today and is pinned to `0.3.0`
-  (`services.silo.oidc.version`; set it to `null` to follow the catalog); its
-  client secret is the sops key
-  `silo_oidc_client_secret`, exposed to the process as a systemd credential
-  (`LoadCredential`), never from the Nix store. The Kanidm client is a manual
-  prerequisite: create the `silo` client with callback
-  `https://player.puccia.org/api/v2/auth/oauth/callback`, put the same secret
-  under `silo_oidc_secret` in `hosts/kanidm/secrets.yaml` and under
-  `silo_oidc_client_secret` in `hosts/playarr/secrets.yaml`, then deploy. Until
-  that file exists the unit fails before starting, and the host is not in the
-  deployment anyway.
+- **The database and Redis are bundled.** No `services.postgresql`, no
+  `pgvector` extension to create, no `services.redis.servers`: PostgreSQL 18
+  and Redis run inside the container under `/config`, and `ENABLE_REDIS=true`
+  turns Redis on. `DATABASE_URL` and `REDIS_URL` are deliberately unset — that
+  is what keeps the bundled services running. `POSTGRES_TUNE` keeps its
+  upstream default (`auto`), because the database is the container's own.
+- **`SECRET_KEY`** encrypts stored credentials and cannot be recovered. A
+  oneshot writes it once to `/var/lib/silo/silo.env` (mode 0600, outside the
+  Nix store) and the container reads it through `environmentFiles`. It **must
+  be in the backup**.
+- **Plugins are declared, not clicked.** The host writes one deployment
+  document with `pkgs.writeText`, mounts it read-only at
+  `/run/silo-config/deployment.json`, and points `SILO_CONFIG_FILE` at it.
+  `silo.auth.oidc` is pinned to `0.3.0` and `silo.autoscan.arr` to `0.1.4`
+  (it has no global config: create an Autoscan source in Silo for the
+  Sonarr/Radarr connection). `silo.requests.arr` is an approved community
+  plugin and cannot go in this document — the provisioning schema accepts only
+  `catalog = "silo"` and the server refuses non-official IDs. Install it from
+  **Admin > Integrations > Plugins** with **Include approved community plugins**
+  enabled. The OIDC client secret is the sops key `silo_oidc_client_secret`, mounted
+  read-only at `/run/secrets/oidc_client_secret` as the document's `fromFile`
+  reference — never in the Nix store. The Kanidm client itself is declared:
+  `systems.oauth2.silo` in `hosts/kanidm/default.nix`, with the callback
+  `https://player.puccia.org/api/v2/auth/oauth/callback` and the
+  `openid`/`profile`/`email` scopes. Only the secret stays manual, because
+  it is the one thing that cannot be declared: `sops edit` the **same** value
+  into `hosts/kanidm/secrets.yaml` under `silo_oidc_secret` and into
+  `hosts/playarr/secrets.yaml` under `silo_oidc_client_secret`, then deploy —
+  a secret that is not there stops the provisioning before the client exists.
+  Neither groups nor an administrator group is declared, so every account
+  Kanidm authenticates can sign in and none is made an administrator. Until the
+  encrypted file exists the container refuses to start, and the host is not in
+  the deployment anyway.
 - **`Jellyseerr` probably goes**: Silo has requests of its own. Decide after a
   week of use, not before.
 
-**Transcoding works.** The node has an Intel UHD (Alder Lake-N) with
-`/dev/dri/renderD128`: Quick Sync decodes HEVC 10-bit and encodes H.264/HEVC
-without touching the four cores. `topology.nix` passes the render node through
-with the same mechanism `tailscale` uses for `/dev/net/tun`.
+**Transcoding runs on Quick Sync.** The node has an Intel UHD (Alder Lake-N).
+Proxmox refuses `device_passthrough` on the privileged container, so `/dev/dri`
+is bind-mounted by hand in `/etc/pve/lxc/233.conf` with `lxc.mount.entry` and the
+226:1/226:128 cgroup allows; Podman then hands `/dev/dri/renderD128` to Silo
+with `devices`. `SILO_TRANSCODE_ENABLED=true`, `SILO_HW_ACCEL=qsv` and
+`SILO_HW_DEVICE=/dev/dri/renderD128`. The logs confirm it:
+`chapter thumbnail service ... hw_accel=qsv`, a tone-map probe with
+`hardware_kinds`, and `trickplay ... decoder=hardware:qsv`. Software encoding
+remains the fallback.
 
 With conditions:
 
-- it only helps for the **local** library. The remote one is capped at ~12 MB/s
-  (~100 Mbit): a 4K remux at 60 Mbit is already half the link, and no encoder
-  fixes a link. Remote content plays direct; a title that does not fit is a
-  download, not a transcode;
-- the first thing to check after the first boot is `vainfo`, before moving the
-  route. The software encoder is the fallback.
+- the iGPU helps the **local** library; the remote one is capped at ~12 MB/s
+  (~100 Mbit), and no encoder fixes a link. Remote content plays direct; a title
+  that does not fit is a download, not a transcode;
+- the manual `/dev/dri` lines are not in topology.nix; reapply them if CT 233 is
+  recreated (together with the `/dev/net/tun` lines);
+- if the render node disappears, Silo falls back to software: check the Playback
+  page and `podman exec silo ls -l /dev/dri`.
 
 ## Nothing of the media is backed up
 
@@ -391,7 +407,7 @@ What *is* saved is the 500 MB of state that no download can recreate:
 | --- | --- | --- |
 | `controllarr`: sonarr and radarr `dataDir`s | Backblaze B2, `puccia-media` | restic, nightly |
 | `downloadarr`: qbittorrent (`bt_backup` included) and prowlarr | same repository | restic, nightly |
-| `playarr`: `pg_dump` of the Silo database and `/var/lib/silo` (`SECRET_KEY` included) | same repository | dump, then restic |
+| `playarr`: the database dumped from the container (`podman exec -u silo silo pg_dump -h /run/postgresql -Fc silo`), plus `/var/lib/silo/config` and `/var/lib/silo/silo.env` (`SECRET_KEY` included) | same repository | dump, then restic |
 | `mediarr`: nothing | — | the volume is the data, and the data is not backed up |
 | Container root filesystems | PBS | the volume stays out with `backup = false` |
 
@@ -404,7 +420,7 @@ What *is* saved is the 500 MB of state that no download can recreate:
 | `hosts/mediarr/default.nix` | nfsd, the export, the shared group |
 | `hosts/downloadarr/default.nix` | the namespace, qbittorrent inside it, the DNAT, prowlarr with its indexers and applications, flaresolverr, cross-seed, qui with its OIDC and its bootstrap |
 | `hosts/controllarr/default.nix` | sonarr, radarr, recyclarr, the pinned keys, umask and group |
-| `hosts/playarr/default.nix` | the two libraries, tailscale, PostgreSQL/Redis and the Silo module's settings, OIDC included |
+| `hosts/playarr/default.nix` | the four NFS mounts, tailscale, the Silo omnibus container, its environment and the OIDC deployment document |
 | `modules/prowlarr/` | the Prowlarr indexers, indexer proxies, applications and download clients, applied through the API at boot |
 | `modules/qui/` | qui's local account and its qBittorrent instances, through its API |
 | `modules/arr-rootfolders/` | the Sonarr and Radarr root folders, created by path at boot |
@@ -421,9 +437,18 @@ wrong host key is refused, which is the property worth testing.
 the container it replaces — the same node, the same `100.x` address — by seeding
 `tailscaled.state` from a sops secret on the first boot only, because from then on
 the daemon owns that file. Whatever allows that node on the other side keeps
-working. `playarr` is a *new* node and needs its own auth key: without it the host
-comes up and the remote mount stays empty, which is the failure we want — visible,
-and only in the player.
+working. `playarr` is a *new* node. Its `tailscaled.state` is stored encrypted
+in `hosts/playarr/secrets.yaml` (`tailscale_state`) and seeded only when the
+container is fresh — the same pattern as `mediarr`. After that the daemon owns
+the file. Proxmox refuses device passthrough on the privileged container, so
+`/dev/net/tun` is bind-mounted by hand in `/etc/pve/lxc/233.conf` with
+`lxc.mount.entry` and `lxc.cgroup2.devices.allow`; reapply those two lines if
+CT 233 is recreated. The two tailnet mounts require `tailscaled.service` and are
+`nofail`: until the node is logged in, `player.puccia.org` serves the local
+library and the remote mounts stay empty — visible, and only in the player.
+**Never use `tailscale up --accept-routes` here**: the tailnet advertises
+`10.0.46.0/24`, and accepting it puts the LAN route in table 52, cutting SSH and
+Caddy off from the host. The saved state has `RouteAll=false`; keep it that way.
 
 ## What is declarative, and what cannot be
 
@@ -431,7 +456,7 @@ and only in the player.
 | --- | --- | --- |
 | Container, address, resources, volumes | terranix → OpenTofu | `topology.nix`, `infra/default.nix` |
 | Daemons | NixOS modules | `hosts/<name>/default.nix` |
-| The player | pinned source build (`pkgs/silo`) and the `services.silo` module | `pkgs/silo/default.nix`, `modules/silo/default.nix`, `hosts/playarr/default.nix` |
+| The player | upstream omnibus image (digest pin) and the `SILO_CONFIG_FILE` deployment document | `hosts/playarr/default.nix` |
 | Secrets | sops | `hosts/<name>/secrets.yaml` |
 | Prowlarr indexers | `services.prowlarr.indexers`, through the API at boot | `hosts/downloadarr/default.nix` |
 | The TRaSH profiles | recyclarr, on a timer | `hosts/controllarr/default.nix` |
