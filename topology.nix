@@ -239,6 +239,35 @@
       ];
     };
 
+    # --- Nextcloud: replaces CT 124 (Nextcloud AIO) ----------------------
+    #
+    # The file cloud. The user data is a volume of its own: it is copied from
+    # CT 124's at the cutover (1.1 GB), so the old container stays complete
+    # until the new one is verified (docs/nextcloud.md).
+    nextcloud = {
+      vmid = 222;
+      ip = "10.0.46.222";
+      cores = 2;
+      memory = 3072;
+      diskSize = "16G";
+      domain = "cloud.puccia.org";
+      # holds the database, config.php and the user data
+      lifecycle = "persistent";
+      mountPoints = [
+        {
+          # A fresh volume on data_ssd: the old 100 GB one stays with CT 124
+          # for the rollback and is released afterwards. Thin provisioned, so
+          # only the used blocks are allocated.
+          volume = "data_ssd";
+          size = "40G";
+          path = "/mnt/ncdata";
+          # The nightly PBS snapshot is the local copy; the same data also
+          # travels to Backblaze with restic.
+          backup = true;
+        }
+      ];
+    };
+
     # --- RomM: replaces CT 127 (Docker + MariaDB) ------------------------
     #
     # The ROM library, the scraped metadata and the saves. The library is a
@@ -368,24 +397,23 @@
       startupOrder = 3;
     };
 
-    # playarr is skipped for this deployment: its host directory, the routes and
-    # the doc section stay, and re-enabling it is uncommenting this block. It is
-    # the one host that still needs its tailnet auth key.
-    #
-    # playarr = {
-    #   vmid = 233;
-    #   ip = "10.0.46.233";
-    #   cores = 2;
-    #   memory = 3072;
-    #   diskSize = "16G";
-    #   domain = "player.puccia.org";
-    #   lifecycle = "persistent";
-    #   unprivileged = false;
-    #   mountTypes = [ "nfs" ];
-    #   # Quick Sync: the node's Intel UHD encodes for the player, not the CPU.
-    #   passthrough = [ "/dev/dri/renderD128" ];
-    #   startupOrder = 4;
-    # };
+    playarr = {
+      vmid = 233;
+      ip = "10.0.46.233";
+      cores = 2;
+      memory = 3072;
+      diskSize = "16G";
+      domain = "player.puccia.org";
+      lifecycle = "persistent";
+      unprivileged = false;
+      mountTypes = [ "nfs" ];
+      # Quick Sync cannot be passed through here: the container must stay
+      # privileged to mount NFS, and Proxmox refuses device passthrough on a
+      # privileged container ("Device /dev/dri/renderD128 does not exist").
+      # The player therefore transcodes on the CPU. Revisit if the NFS mount
+      # moves to the host or the container becomes unprivileged.
+      startupOrder = 4;
+    };
 
   };
 }

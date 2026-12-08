@@ -1,6 +1,6 @@
 # Identity provider for the lab: OIDC (and LDAP, for whoever needs it) in one
-# place. It is meant to replace both LLDAP and PocketID, which keep running
-# until every client has been re-registered here.
+# place. It replaces both LLDAP and PocketID; those containers are gone now, so
+# every client should be registered here.
 #
 # Kanidm serves HTTPS itself, with a certificate of its own issued through
 # Cloudflare DNS-01 (the same account the proxy uses); Caddy forwards to it and
@@ -134,6 +134,38 @@
           "email"
         ];
       };
+
+      # The file cloud. user_oidc serves its callback at
+      # /apps/user_oidc/code, and Kanidm compares the redirect URI exactly.
+      systems.oauth2.nextcloud = {
+        displayName = "Nextcloud";
+        originUrl = "https://cloud.puccia.org/apps/user_oidc/code";
+        originLanding = "https://cloud.puccia.org/";
+        basicSecretFile = config.sops.secrets."nextcloud_oidc_secret".path;
+
+        scopeMaps.idm_all_persons = [
+          "openid"
+          "profile"
+          "email"
+        ];
+      };
+
+      # The player. The callback is the one Silo's OIDC plugin serves with the
+      # stable binding, and Kanidm compares it character by character.
+      systems.oauth2.silo = {
+        displayName = "Silo";
+        originUrl = "https://player.puccia.org/api/v2/auth/oauth/callback";
+        originLanding = "https://player.puccia.org/";
+        basicSecretFile = config.sops.secrets."silo_oidc_secret".path;
+
+        # Everyone may sign in. The player has no administrator group of its
+        # own, so access is the Kanidm account and nothing else.
+        scopeMaps.idm_all_persons = [
+          "openid"
+          "profile"
+          "email"
+        ];
+      };
     };
   };
 
@@ -244,6 +276,24 @@
   sops.secrets."romm_oidc_secret" = {
     sopsFile = ./secrets.yaml;
     key = "romm_oidc_secret";
+    owner = "kanidm";
+    mode = "0400";
+  };
+
+  # The client secret the provisioning writes into Silo's client. The value
+  # must be the one Silo sends, so it is the same string as
+  # silo_oidc_client_secret in hosts/playarr/secrets.yaml.
+  sops.secrets."silo_oidc_secret" = {
+    sopsFile = ./secrets.yaml;
+    key = "silo_oidc_secret";
+    owner = "kanidm";
+    mode = "0400";
+  };
+
+  # The client secret user_oidc sends; the same value is in
+  # hosts/nextcloud/secrets.yaml.
+  sops.secrets."nextcloud_oidc_secret" = {
+    sopsFile = ./secrets.yaml;
     owner = "kanidm";
     mode = "0400";
   };

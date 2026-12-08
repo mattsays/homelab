@@ -18,29 +18,10 @@
     '';
   };
 
-  "pocketid.puccia.org" = "10.0.46.104:1411";
-  "ldap.puccia.org" = "10.0.46.100:17170";
-
-  # Media
-  "sync.puccia.org" = "10.0.46.105:8384";
-  "requests.puccia.org" = "10.0.46.105:5055";
-  "player.puccia.org" = "10.0.46.105:8096";
-  "suggestarr.puccia.org" = "10.0.46.105:5000";
-  "mediadash.puccia.org" = "10.0.46.105:8048";
-  "kapowarr.puccia.org" = "10.0.46.105:5656";
-  "reader.puccia.org" = "10.0.46.105:25600";
-  "bazarr.puccia.org" = "10.0.46.105:6767";
-  "ytdl.puccia.org" = "10.0.46.105:8082";
-  "downloads.puccia.org" = "10.0.46.105:8084";
-  "questarr.puccia.org" = "10.0.46.105:5000";
-  "games.puccia.org" = "10.0.46.105:5000";
+  # Media (the old CT 105 block is gone with the container)
   "music.puccia.org" = "10.0.46.126:8080";
   "fiestarr.puccia.org" = "10.0.46.126:5274";
   "navidrome.puccia.org" = "10.0.46.126:4533";
-
-  # Apps
-  "photos.puccia.org" = "10.0.46.119:2283";
-  "cloud.puccia.org" = "10.0.46.124:11000";
 
   # PBS, over the WireGuard interface this host now owns (see
   # hosts/caddy/default.nix): the same overlay address and peer the old proxy

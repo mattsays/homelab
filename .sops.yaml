@@ -40,12 +40,13 @@ keys:
   - &host233 age149crmktm0w7rfkegsxukl6ugq8rhf5t20melxzxa7086pnakhp0q4np8kv
   - &host221 age1lzd8y5glgrcrp5yr6eky6u2nmngpr0jgz5mxkvzrgcsjdmahc37svc7jq7
   - &host240 age10ez2u0q0ss244ke000a4x6xh6am8myhxhc8kfsgp0zwn433lw9hqky0gec
+  - &host222 age1g5r39fm8ujz03zyg7gt667dla2r7cltqpkw2alx9p6jw7wl6gy5qqfd35y
 
 creation_rules:
   # One token for every agent: readable by every container, plus the deployer.
   - path_regex: secrets/beszel-token\.yaml$
     key_groups:
-      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205, *host206, *host207, *host208, *host209, *host210, *host212, *host213, *host214, *host215, *host216, *host217, *host218, *host219, *host220, *host221, *host230, *host231, *host232, *host233, *host240]
+      - age: [*mac, *recovery, *host200, *host201, *host202, *host203, *host204, *host205, *host206, *host207, *host208, *host209, *host210, *host212, *host213, *host214, *host215, *host216, *host217, *host218, *host219, *host220, *host221, *host222, *host230, *host231, *host232, *host233, *host240]
 
   # bootstrap material and anything only the deployer needs
   - path_regex: secrets/.*\.yaml$
@@ -104,3 +105,6 @@ creation_rules:
   - path_regex: hosts/romm/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host240]
+  - path_regex: hosts/nextcloud/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host222]

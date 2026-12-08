@@ -5,6 +5,7 @@
 | Service | What | Where | When |
 | --- | --- | --- | --- |
 | `vaultwarden` | consistent SQLite copy, `attachments/`, `sends/`, `rsa_key.pem` | `puccia-vaultwarden` on Backblaze B2 | daily at 00:00, retention 7d / 4w / 6m |
+| `nextcloud` | the data volume and a `pg_dump` of the database | `puccia-nextcloud` on Backblaze B2 | daily, retention 7d / 4w / 6m |
 
 Everything else is rebuilt by `nix run`: the containers are disposable, the
 data above is not.
@@ -18,7 +19,9 @@ their root filesystem: that includes `/var/lib/homebox` (inventory and photos)
 and `/var/lib/ntfy-sh` (users, tokens, topic permissions), so those two do not
 need a restic repository of their own. RomM is the same: its PostgreSQL
 cluster, saves and covers are on the root filesystem, while the 48 GB ROM
-volume is `backup=false` and is not in the snapshot. `vaultwarden` keeps its B2 copy because
+volume is `backup=false` and is not in the snapshot. Nextcloud also writes to
+B2: its volume is in PBS, but the files are not rebuilt by `nix run`, and a
+lost node would take the local copy with it. `vaultwarden` keeps its B2 copy because
 it must survive the loss of the whole node, not just of a container.
 
 ## How a backup is made
