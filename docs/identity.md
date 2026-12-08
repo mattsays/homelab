@@ -105,3 +105,40 @@ kanidm -D idm_admin person delete                      # or drop it from the rep
 issue a reset. Without that membership the reset fails with
 `500 NotAuthorised`, which looks like a broken server and is only a missing
 group.
+
+## A client configured in its own database
+
+Sometimes the OIDC provider is not a file. Beszel is built on PocketBase: its
+providers live in the `users` collection of a SQLite database, so there is
+nothing for Nix to declare beyond the Kanidm client itself.
+
+| | |
+| --- | --- |
+| Kanidm client | `beszel`, secret `beszel_oidc_secret` in `hosts/kanidm/secrets.yaml` |
+| Redirect URI | `https://beszel.puccia.org/api/oauth2-redirect` |
+| Where the rest lives | `beszel_data/data.db`, `_collections.options` (`oauth2.providers`) |
+
+The provider entry keeps the name `oidc2` (it identifies the
+`_externalAuths` links) and points at:
+
+| Field | Value |
+| --- | --- |
+| `authURL` | `https://id.puccia.org/ui/oauth2` |
+| `tokenURL` | `https://id.puccia.org/oauth2/token` |
+| `userInfoURL` | `https://id.puccia.org/oauth2/openid/beszel/userinfo` |
+| `clientId` | `beszel` |
+| `clientSecret` | the same value as `beszel_oidc_secret` |
+
+`_params.settings.meta.appURL` is the public URL, and the `_externalAuths`
+row of the existing user was moved from the old Pocket ID subject to
+Kanidm's (`mattia@id.puccia.org`), so the login lands on the account that
+already exists instead of creating a second one.
+
+The edit was made with `sqlite3` (from `nix shell nixpkgs#sqlite`) while the
+service was stopped; PocketBase reads the database at start. The app's
+`auth-methods` endpoint is the check:
+
+```bash
+curl -s https://beszel.puccia.org/api/collections/users/auth-methods \
+  | jq '.oauth2.providers[0].displayName'
+```

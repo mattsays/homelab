@@ -150,6 +150,21 @@
         ];
       };
 
+      # The monitoring hub. PocketBase's callback is fixed at
+      # /api/oauth2-redirect, and Kanidm compares it exactly.
+      systems.oauth2.beszel = {
+        displayName = "Beszel";
+        originUrl = "https://beszel.puccia.org/api/oauth2-redirect";
+        originLanding = "https://beszel.puccia.org/";
+        basicSecretFile = config.sops.secrets."beszel_oidc_secret".path;
+
+        scopeMaps.idm_all_persons = [
+          "openid"
+          "profile"
+          "email"
+        ];
+      };
+
       # The player. The callback is the one Silo's OIDC plugin serves with the
       # stable binding, and Kanidm compares it character by character.
       systems.oauth2.silo = {
@@ -293,6 +308,14 @@
   # The client secret user_oidc sends; the same value is in
   # hosts/nextcloud/secrets.yaml.
   sops.secrets."nextcloud_oidc_secret" = {
+    sopsFile = ./secrets.yaml;
+    owner = "kanidm";
+    mode = "0400";
+  };
+
+  # The client secret of the monitoring hub; its copy lives in Beszel's
+  # database, which is where PocketBase keeps the OAuth2 provider settings.
+  sops.secrets."beszel_oidc_secret" = {
     sopsFile = ./secrets.yaml;
     owner = "kanidm";
     mode = "0400";
