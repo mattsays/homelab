@@ -17,11 +17,6 @@
     '';
   };
 
-  # The music server, outside the fleet.
-  "music.puccia.org" = "10.0.46.126:8080";
-  "fiestarr.puccia.org" = "10.0.46.126:5274";
-  "navidrome.puccia.org" = "10.0.46.126:4533";
-
   # PBS, over the WireGuard interface this host owns (see
   # hosts/caddy/default.nix). The certificate on the PBS side is self-signed,
   # so it is not verified here.
