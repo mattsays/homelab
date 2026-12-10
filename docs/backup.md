@@ -11,8 +11,7 @@ Everything else is rebuilt by `nix run`: the containers are disposable, the
 data above is not.
 
 Nothing else needs saving — `beszel` history is not worth keeping, `caddy`
-renews its certificates, `dns` and `ddns` are generated, `searxng` regenerates
-its settings at every boot.
+renews its certificates, `dns` and `ddns` are generated.
 
 The containers themselves are covered by the nightly PBS backup, which saves
 their root filesystem: that includes `/var/lib/homebox` (inventory and photos)
