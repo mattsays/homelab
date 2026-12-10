@@ -79,6 +79,17 @@ in
             }
           ];
 
+          # Salamander wraps the QUIC packets in random-looking bytes, so a
+          # middlebox that fingerprints the Hysteria handshake has nothing to
+          # match. Clients must be given the same password, or they are
+          # silently dropped before authentication.
+          obfs = {
+            type = "salamander";
+            password = {
+              _secret = config.sops.secrets."hysteria2_obfs_password".path;
+            };
+          };
+
           tls = {
             enabled = true;
             server_name = cert;
@@ -152,6 +163,11 @@ in
   sops.secrets."hysteria2_password" = {
     sopsFile = ./secrets.yaml;
     key = "hysteria2_password";
+  };
+
+  sops.secrets."hysteria2_obfs_password" = {
+    sopsFile = ./secrets.yaml;
+    key = "hysteria2_obfs_password";
   };
 
   # REALITY credentials, carried over from the xray container.
