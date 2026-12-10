@@ -61,6 +61,12 @@ public half to `.sops.yaml` and a `creation_rule` for its file.
 To add a secret: `sops hosts/<svc>/secrets.yaml`, declare it in that host's
 `default.nix`, deploy. The container decrypts it itself at activation.
 
+To remove or recreate a host, its age key goes with it: the key is bound to the
+VMID. On removal, delete `host_<vmid>` from `secrets/hostkeys.yaml`, the anchor
+and creation rule from `.sops.yaml`, then `sops updatekeys -y` on every file
+that names the old recipient (at least `secrets/beszel-token.yaml`). On a
+recreation, generate a fresh key instead of reusing the old one.
+
 ## If a token is gone
 
 None of these can be read again — the provider shows the value once. What
