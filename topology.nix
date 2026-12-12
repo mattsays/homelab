@@ -371,7 +371,10 @@
       ip = "10.0.46.233";
       cores = 2;
       memory = 3072;
-      diskSize = "16G";
+      # 32G: the container was enlarged in place (provider refuses a shrink,
+      # and 20G is already used), so the declaration matches the disk that
+      # exists — a drift here blocks every deploy at the reconcile step.
+      diskSize = "32G";
       domain = "player.puccia.org";
       lifecycle = "persistent";
       unprivileged = false;

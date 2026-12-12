@@ -214,6 +214,21 @@ The NFS exports are mounted under `/mnt/media`, which is both the host path and
 the container path (`MEDIA_ROOT` and `MEDIA_CONTAINER_ROOT`), so the libraries'
 stored paths stay stable.
 
+**The bind must propagate mounts.** Podman's default for a bind mount is
+`rprivate`: the container clones the host mount tree as it is at creation time
+and mounts made later on the host never enter it. That is exactly what raced
+at boot — `podman-silo` started a second before the pippo mounts (they wait
+for `tailscaled`), so Silo saw the empty tmpfiles directories at
+`/mnt/media/pippo/*` while the host had the whole library mounted. Two halves
+close it: the volume is `ro,rslave`, which receives mounts made under
+`/mnt/media` on the host (whose root mount is shared) and propagates nothing
+back, and `podman-silo` *wants* and follows the four `.mount` units — `Wants`,
+not `Requires`, so a failed mount (pippo asleep, timeout spent) still leaves
+an empty shelf rather than no player. The tell, when the shelf is empty but
+`ls /mnt/media/pippo/movies` on the host is not: `podman inspect silo` should
+say `"Propagation":"rslave"` for `/mnt/media`, and `podman exec silo ls
+/mnt/media/pippo/movies` should count what the host counts.
+
 What Silo gets right:
 
 - **One image, pinned by digest**, never by `latest`: it is pre-1.0 and the
@@ -395,7 +410,9 @@ those two lines if a container is recreated.
 
 The remote library mounts require `tailscaled.service` and are `nofail`: until
 the node is logged in, `player.puccia.org` serves the local library and the
-remote mounts stay empty — visible, and only in the player.
+remote mounts stay empty — visible, and only in the player. Once they do land
+they propagate into the running Silo container through the `rslave` bind; no
+container restart is needed.
 **Never use `tailscale up --accept-routes` here**: the tailnet advertises
 `10.0.46.0/24`, and accepting it puts the LAN route in table 52, cutting SSH and
 Caddy off from the host. The saved state has `RouteAll=false`; keep it that way.
