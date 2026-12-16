@@ -386,5 +386,30 @@
       startupOrder = 4;
     };
 
+    # --- T3 Code ----------------------------------------------------------
+    #
+    # The always-on agent environment. Sessions, provider credentials, project
+    # checkouts and worktrees live on the 50 GB local-lvm volume, not on the
+    # small root disk: agents and tests are greedy and the root only carries
+    # NixOS. The volume is disposable from PBS (backup = false), as requested.
+    t3code = {
+      vmid = 223;
+      ip = "10.0.46.223";
+      cores = 2;
+      memory = 4096;
+      diskSize = "16G";
+      domain = "t3.puccia.org";
+      # Holds the T3 database, provider logins and the projects on the volume.
+      lifecycle = "persistent";
+      mountPoints = [
+        {
+          volume = "local-lvm";
+          size = "50G";
+          path = "/mnt/t3code";
+          backup = false;
+        }
+      ];
+    };
+
   };
 }

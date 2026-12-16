@@ -22,6 +22,10 @@ volume is `backup=false` and is not in the snapshot. Nextcloud also writes to
 B2: its volume is in PBS, but the files are not rebuilt by `nix run`, and a
 lost node would take the local copy with it. `vaultwarden` keeps its B2 copy because
 it must survive the loss of the whole node, not just of a container.
+`t3code` keeps its sessions, provider credentials and project checkouts on a
+50 GB `local-lvm` volume that is deliberately `backup=false`: the container root
+is in PBS, the volume is not. Provider credentials are restored from sops on an
+empty volume; worktrees and pushed branches are rebuilt from git.
 
 ## How a backup is made
 
