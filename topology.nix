@@ -371,14 +371,27 @@
       ip = "10.0.46.233";
       cores = 2;
       memory = 3072;
-      # 32G: the container was enlarged in place (provider refuses a shrink,
-      # and 20G is already used), so the declaration matches the disk that
-      # exists — a drift here blocks every deploy at the reconcile step.
-      diskSize = "32G";
+      # 16G: the system and /config, nothing else — transcodes and prepared
+      # downloads live on the scratch volume below. The disk was 32G and was
+      # shrunk in place (resize2fs, then lvreduce) when the scratch moved out;
+      # Proxmox does not shrink a container disk itself, so this declaration
+      # matches the volume that exists.
+      diskSize = "16G";
       domain = "player.puccia.org";
       lifecycle = "persistent";
       unprivileged = false;
       mountTypes = [ "nfs" ];
+      # The scratch for transcodes and prepared downloads. 64 GB on the SSD,
+      # not the library HDD and not the container root: the files are large
+      # and disposable, and the HDD has almost no room left.
+      mountPoints = [
+        {
+          volume = "data_ssd";
+          size = "64G";
+          path = "/mnt/scratch";
+          backup = false;
+        }
+      ];
       # Privileged for the NFS mount, like the other media hosts. /dev/net/tun
       # and /dev/dri are bind-mounted by hand in /etc/pve/lxc/233.conf, because
       # Proxmox refuses device passthrough on a privileged container; with

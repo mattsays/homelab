@@ -65,7 +65,8 @@ database and the files agree by construction. qBittorrent's save path is
 
 `playarr` is the exception: it mounts only `/data/movies` and `/data/tvshows` under
 `/mnt/media` (`mediaDir`), read-only. It never sees `/data` itself, which also
-holds the downloads and the games.
+holds the downloads and the games. Its transcode and prepared-download scratch
+is a volume of its own on `data_ssd`, not part of any library.
 
 ```nix
 # hosts/mediarr/default.nix
@@ -273,6 +274,21 @@ is bind-mounted by hand in `/etc/pve/lxc/233.conf` with `lxc.mount.entry` and th
 with `devices`. `SILO_TRANSCODE_ENABLED=true`, `SILO_HW_ACCEL=qsv` and
 `SILO_HW_DEVICE=/dev/dri/renderD128`.
 
+**Transcodes and prepared downloads do not live on the container disk.**
+`SILO_TRANSCODE_DIR` is `/tmp/silo-transcode` and
+`SILO_DOWNLOAD_ARTIFACT_DIR` is `/tmp/silo-download-artifacts`; both are binds
+of the player's own 64 GB volume on `data_ssd`, attached at `/mnt/scratch` and
+holding `transcode/` and `download-artifacts/`. `podman-silo` has
+`RequiresMountsFor` on the volume, so a failed attach stops the container
+instead of letting the binds fall back to the root disk. The volume is
+`backup = false`: it holds prepared copies Silo can recreate.
+
+The download artifacts are the files Silo prepares when a phone downloads a
+title at a smaller quality, or in a format the device cannot play directly:
+the server writes the converted copy to `download-artifacts/`, the device
+downloads it, and the file stays cached (72 hours after its last use by
+default) so another device can reuse it. The library itself is never touched.
+
 The good signs, in `journalctl -u podman-silo`:
 
 - `chapter thumbnail service started ... hw_accel=qsv hw_device=/dev/dri/renderD128`
@@ -315,6 +331,10 @@ What *is* saved is the state that no download can recreate:
 | `playarr`: the database dumped from the container (`podman exec -u silo silo pg_dump -h /run/postgresql -Fc silo`), plus `/var/lib/silo/config` and `/var/lib/silo/silo.env` (`SECRET_KEY` included) | same repository | dump, then restic |
 | `mediarr`: nothing | — | the volume is the data, and the data is not backed up |
 | Container root filesystems | PBS | the volume stays out with `backup = false` |
+
+The player's scratch volume on `data_ssd` is out of PBS on purpose
+(`backup = false`): it holds only transcodes and prepared downloads, and Silo
+recreates them on demand.
 
 ## What is declarative, and what cannot be
 
