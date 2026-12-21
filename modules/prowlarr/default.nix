@@ -63,6 +63,7 @@ let
 
   declares =
     prowlarr.indexers != { }
+    || prowlarr.indexersFile != null
     || prowlarr.indexerProxies != { }
     || prowlarr.applications != { }
     || prowlarr.downloadClients != { };
@@ -72,6 +73,16 @@ in
     type = lib.types.attrsOf resourceType;
     default = { };
     description = "Indexers applied at boot, keyed by the name Prowlarr shows.";
+  };
+
+  options.services.prowlarr.indexersFile = lib.mkOption {
+    type = lib.types.nullOr lib.types.str;
+    default = null;
+    description = ''
+      A file holding the JSON list of indexers in the same shape as the
+      indexers option, read when the service runs. It exists for the data that
+      must not be written in Nix: a sops secret path, decrypted at activation.
+    '';
   };
 
   options.services.prowlarr.hostConfig = lib.mkOption {
@@ -213,11 +224,17 @@ in
         Type = "oneshot";
         RemainAfterExit = true;
       };
-      script = ''
-        exec ${pkgs.python3}/bin/python3 ${./apply.py} \
-          --manifest ${config.sops.templates."prowlarr.json".path} \
-          --config-xml ${prowlarr.configXml}
-      '';
+      script =
+        let
+          indexersArg = lib.optionalString (
+            prowlarr.indexersFile != null
+          ) "--indexers ${lib.escapeShellArg prowlarr.indexersFile} ";
+        in
+        ''
+          exec ${pkgs.python3}/bin/python3 ${./apply.py} \
+            --manifest ${config.sops.templates."prowlarr.json".path} \
+            ${indexersArg}--config-xml ${prowlarr.configXml}
+        '';
     };
   };
 }

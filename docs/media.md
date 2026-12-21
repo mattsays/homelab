@@ -376,7 +376,7 @@ recreates them on demand.
 | Daemons | NixOS modules | `hosts/<name>/default.nix` |
 | The player | upstream omnibus image (digest pin) and the `SILO_CONFIG_FILE` deployment document | `hosts/playarr/default.nix` |
 | Secrets | sops | `hosts/<name>/secrets.yaml` |
-| Prowlarr indexers | `services.prowlarr.indexers`, through the API at boot | `hosts/downloadarr/default.nix` |
+| Prowlarr indexers | `services.prowlarr.indexers` or the sops list `indexersFile`, through the API at boot | `hosts/downloadarr/default.nix`, `hosts/downloadarr/indexers.enc` |
 | The TRaSH profiles | recyclarr, on a timer | `hosts/controllarr/default.nix` |
 | Our own profiles, custom formats | tuned in the UI, kept by the backup | the database |
 | Download clients, notifications | not yet: both need credentials | — |
@@ -416,7 +416,10 @@ git:
 3. nothing is ever deleted;
 4. a secret is `config.sops.placeholder.<name>` and the manifest is a sops
    template: it is rendered at activation, so a tracker API key exists only in
-   `/run/secrets/rendered/prowlarr.json` and never in the store.
+   `/run/secrets/rendered/prowlarr.json` and never in the store. A whole list
+   whose names are private too comes through `indexersFile`: a JSON document
+   encrypted whole (sops binary mode) and read at activation, so neither the
+   names nor the keys are ever in the store.
 
 ```nix
 # hosts/downloadarr/default.nix
@@ -427,10 +430,12 @@ services.prowlarr.indexers."EZTV" = {
 };
 ```
 
-The indexers are declared field by field, and three of them read their key from
-a secret file. The check that matters: a round trip of the manifest against the
-live configuration returns `unchanged`, which proves the declaration and the
-reality agree.
+Most indexers are not written in Nix: `hosts/downloadarr/indexers.enc` holds
+them field by field — names, sort names, keys, priorities — as one
+sops-encrypted JSON document. EZTV stays declared in Nix because it needs the
+proxy to exist first; the rest are read from that file at activation. The check
+that matters: a round trip of the manifest against the live configuration
+returns `unchanged`, which proves the declaration and the reality agree.
 
 Prowlarr's own API key is not distributed either: it is the one Prowlarr
 generates for itself in `config.xml`, which the unit reads at boot.

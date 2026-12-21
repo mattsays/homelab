@@ -233,11 +233,19 @@ def apply(base, key, kind, path, declared_items):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--manifest", required=True)
+    parser.add_argument(
+        "--indexers",
+        help="JSON file with the indexer list, read at activation (sops); it "
+        "replaces the indexers in the manifest",
+    )
     parser.add_argument("--config-xml", required=True)
     args = parser.parse_args()
 
     with open(args.manifest) as handle:
         manifest = json.load(handle)
+    if args.indexers:
+        with open(args.indexers) as handle:
+            manifest["indexers"] = json.load(handle)
 
     base = manifest["url"].rstrip("/")
     retries = manifest.get("retries", 60)

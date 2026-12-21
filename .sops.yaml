@@ -109,3 +109,12 @@ creation_rules:
   - path_regex: hosts/t3code/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host223]
+
+  # whole-file JSON secrets, encrypted with sops in binary mode: the file is a
+  # single value, so nothing of its structure survives in git
+  - path_regex: hosts/kanidm/persons\.enc$
+    key_groups:
+      - age: [*mac, *recovery, *host212]
+  - path_regex: hosts/downloadarr/indexers\.enc$
+    key_groups:
+      - age: [*mac, *recovery, *host231]

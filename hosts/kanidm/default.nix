@@ -53,7 +53,11 @@
       # lldap_* ones are that server's internals and pocketid.admin will not
       # outlive PocketID. Passwords cannot be imported either: everybody gets a
       # credential reset from the admin UI and enrols a passkey there.
-      # redacted: this block is a sops secret now
+      #
+      # The people themselves live in hosts/kanidm/persons.enc (sops): this is
+      # the merge of that JSON with the rest of the provisioning state. Their
+      # names and mail addresses are not something the store should hold.
+      extraJsonFile = config.sops.secrets."kanidm_provision_extra".path;
 
       systems.oauth2.homebox = {
         displayName = "Homebox";
@@ -323,6 +327,15 @@
   sops.secrets."kanidm_idm_admin_pass" = {
     sopsFile = ./secrets.yaml;
     key = "idm_admin_password";
+    owner = "kanidm";
+    mode = "0400";
+  };
+
+  # The people, as the JSON the provisioning tool merges into its state. The
+  # file is encrypted whole (sops binary mode): no names survive in git.
+  sops.secrets."kanidm_provision_extra" = {
+    sopsFile = ./persons.enc;
+    format = "binary";
     owner = "kanidm";
     mode = "0400";
   };

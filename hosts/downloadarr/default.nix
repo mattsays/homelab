@@ -11,7 +11,6 @@ let
   keys =
     if builtins.pathExists ../../secrets/keys.nix then import ../../secrets/keys.nix else { };
 
-  # redacted: this block is a sops secret now
 in
 {
   imports = [
@@ -38,6 +37,13 @@ in
     prowlarr_itatorrents_apikey.sopsFile = ./secrets.yaml;
     prowlarr_retrotoon_apikey.sopsFile = ./secrets.yaml;
     prowlarr_shareisland_apikey.sopsFile = ./secrets.yaml;
+
+    # The indexer list as one JSON document: names, sort names and API keys.
+    # Encrypted whole, so none of it is readable in git.
+    prowlarr_indexers = {
+      sopsFile = ./indexers.enc;
+      format = "binary";
+    };
   };
 
   # nixarr's sync talks to Prowlarr over the local API and asserts that the
@@ -47,6 +53,11 @@ in
   # The key the lab expects from Prowlarr: written into config.xml before every
   # start, so a fresh instance has it too.
   services.prowlarr.apiKey = keys.prowlarr or null;
+
+  # The indexer list, rendered from sops at activation: this module applies it
+  # through the API instead of nixarr's sync, whose manifest keeps secrets in
+  # the store.
+  services.prowlarr.indexersFile = config.sops.secrets.prowlarr_indexers.path;
 
   services.prowlarr.configXml = "${config.nixarr.stateDir}/prowlarr/config.xml";
 
@@ -197,15 +208,6 @@ in
             };
           }
         ];
-
-        indexers = lib.mapAttrsToList (name: i: {
-          inherit name;
-          inherit (i) sort_name;
-          # nixarr defaults to "Default", but the profile Prowlarr ships is
-          # called "Standard": the sync looks it up by name and dies otherwise.
-          app_profile_name = "Standard";
-          fields = i.fields;
-        } // i.extra) indexers;
       };
     };
 
