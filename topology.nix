@@ -424,5 +424,21 @@
       ];
     };
 
+    # --- Course hub -------------------------------------------------------
+    #
+    # Static site served by nginx. Content is published by Courses/publish.sh
+    # into /srv/courses/releases and selected by the current symlink; the
+    # container itself only carries the web server and rsync.
+    courses = {
+      vmid = 224;
+      ip = "10.0.46.224";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "courses.puccia.org";
+      # Holds the built site releases; republish after recreating.
+      lifecycle = "persistent";
+    };
+
   };
 }

@@ -78,6 +78,7 @@ the containers.
 | 233 | `playarr` | `10.0.46.233` | Silo player |
 | 240 | `romm` | `10.0.46.240` | ROM library, metadata and saves |
 | 223 | `t3code` | `10.0.46.223` | T3 Code server on its own 50 GB volume |
+| 224 | `courses` | `10.0.46.224` | static course hub (`courses.puccia.org`), published from `~/Documents/Courses` |
 
 ## Adding a service
 
@@ -143,4 +144,5 @@ The README is the map; these are the details.
 | [nextcloud.md](docs/nextcloud.md) | the file cloud, its identity and backup |
 | [media.md](docs/media.md) | the four media hosts, the shared volume, the VPN, the player |
 | [t3code.md](docs/t3code.md) | T3 Code on the lab, its 50 GB volume, providers and access |
+| [courses.md](docs/courses.md) | the static course hub and its atomic publishing flow |
 | [backup.md](docs/backup.md) | what is saved and how to restore it |
