@@ -51,25 +51,10 @@ in
     ../../modules/crossseed
   ];
 
-  # Same export, same path, read-write: this is the host that moves finished
-  # downloads into the library, with a hard link when the filesystem allows it.
-
-  # A privileged container can mount rpc_pipefs, so the userspace NFS stack
-  # works and this is just a filesystem: systemd generates data.mount, the
-  # services order themselves with RequiresMountsFor, and the kernel asks
-  # mount.nfs for the address.
-  fileSystems."/data" = {
-    device = "10.0.46.230:/data";
-    fsType = "nfs";
-    options = [
-      "rw"
-      "hard"
-      "noatime"
-      "nfsvers=4.2"
-      "_netdev"
-      "x-systemd.mount-timeout=30"
-    ];
-  };
+  # Same shared volume at the same path, read-write: this is the host that
+  # moves finished downloads into the library, with a hard link when the
+  # filesystem allows it. It arrives as a Proxmox bind mount of the host's
+  # /srv/media (topology.nix), present before systemd runs.
 
   # Shared with qbittorrent and mediarr: the group is what lets an imported
   # file stay writable for the client that is still seeding it.

@@ -23,6 +23,12 @@ nix run .#infra-apply            # only the containers
 Every entry point reconciles first. `deploy -- <svc>` still reconciles the whole
 fleet: containers and services are two layers.
 
+`secrets/keys.nix` is untracked, so a deployment evaluated through the git
+flake does not see it: `keys.<name>` falls back to empty, and the services that
+read those keys (Prowlarr discovery in qui, the *arr keys) fail at activation
+while the rest deploys fine. Use a path flake (`deploy path:/path/to/repo#host`)
+when those keys must be visible; `nix run .#deploy` uses the git one.
+
 A deploy with nothing to change prints *No changes* and never prompts — OpenTofu
 asks only when the plan is non-empty, which is exactly when you want to look.
 `HOMELAB_YES=1` skips the question for unattended runs.
@@ -53,6 +59,7 @@ unaffected: the template is ignored at plan time and matters only at creation.
 | `Host key verification failed` | a rebuilt container has a new host key; the deploy uses `StrictHostKeyChecking=accept-new` |
 | `dnsmasq: Address already in use` | since 26.11 `systemd-resolved` keeps TCP 53 on `127.0.0.53/.54`; bind dnsmasq to its external address |
 | `rpc.idmapd` pinned at 100% of a core in an NFSv4 client container | it kept a **deleted** `clnt*/idmap` pipe: the `clnt` directory is gone, the fd is not. `systemctl restart nfs-idmapd` clears it. Check with `ls -l /proc/$(pgrep -x rpc.idmapd)/fd` and look for `(deleted)` |
+| `/data` empty in every media host after a boot | the USB library volume did not mount on the node and `nofail` let the boot continue: `findmnt /srv/media`, and `journalctl -b -u srv-media.mount` on the node |
 
 ### The idmapd spin
 

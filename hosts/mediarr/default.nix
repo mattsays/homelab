@@ -1,58 +1,46 @@
-# The storage appliance. It owns /data and exports it to the three
-# consumers; nothing else runs here, and the only thing it serves is NFS, to
-# three known addresses.
+# The media gateway. The library volume belongs to the host now: it is
+# mounted once on the node (/srv/media) and bind-mounted into the media hosts,
+# so this one no longer serves NFS to the lab (docs/media.md).
 #
-# It is the one privileged container in the fleet: the kernel's nfsd is not
-# namespaced, so an unprivileged container cannot be an NFS server. The export
-# is read-write for the two hosts that write and read-only for the player, so a
-# bug in the player cannot delete the library.
+# What is left here: the SMB share for the host outside the lab, over the
+# tailnet, and tailscaled. The share is read-only and open: the peer on the
+# tailnet is trusted, and the bind mount is read-only anyway, so a mistake on
+# the far side cannot touch the library.
 { config, lib, pkgs, ... }:
 {
-  services.nfs.server = {
+  # --- SMB for the outside host ------------------------------------------
+  # Guest access (no user, no password) is deliberate. Nothing is exposed
+  # outside the tailnet: the interface is the boundary, and the firewall only
+  # opens there.
+  services.samba = {
     enable = true;
-
-    # One export, one filesystem. The consumers mount the whole thing so an
-    # import stays a hard link: link() runs on this filesystem, and that is
-    # what makes a completed download appear in the library instantly instead
-    # of being copied.
-    exports = ''
-      /data 10.0.46.231(rw,no_subtree_check) \
-                10.0.46.232(rw,no_subtree_check) \
-                10.0.46.233(ro,no_subtree_check)
-    '';
-
-    # The volume is a Proxmox mount point: it is there before this unit runs.
-    createMountPoints = false;
+    openFirewall = false;
+    settings = {
+      global = {
+        "server string" = "mediarr";
+        "workgroup" = "WORKGROUP";
+        "server min protocol" = "SMB2_10";
+        "security" = "user";
+        # An unknown user becomes the guest instead of a login prompt.
+        "map to guest" = "Bad User";
+        "guest account" = "nobody";
+      };
+      media = {
+        path = "/data";
+        browseable = "yes";
+        "read only" = "yes";
+        "guest ok" = "yes";
+        "public" = "yes";
+      };
+    };
   };
 
-  # The module does not open the port itself.
-  networking.firewall.allowedTCPPorts = [ 2049 ];
-
-  systemd.services.nfs-kernel-server = {
-    unitConfig.RequiresMountsFor = [ "/data" ];
+  # services.tailscale.openFirewall already trusts tailscale0; the ports are
+  # declared anyway so the intent is readable without the tailnet module.
+  networking.firewall.interfaces."tailscale0" = {
+    allowedTCPPorts = [ 139 445 ];
+    allowedUDPPorts = [ 137 138 ];
   };
-
-  # The service users on the other hosts share this group, and the uid table is
-  # static in nixpkgs — sonarr is the same uid on every host — so ownership
-  # survives the NFS round trip instead of turning into nobody.
-  users.groups.media = {
-    gid = 1000;
-  };
-
-  # The tree the consumers expect. On the real volume these already exist and
-  # tmpfiles only re-asserts the mode; on a fresh one this is what lets the
-  # applications create their root folders.
-  systemd.tmpfiles.rules = [
-    "d /data 0775 root media -"
-    "d /data/movies 0775 root media -"
-    "d /data/tvshows 0775 root media -"
-    "d /data/downloads 0775 root media -"
-    "d /data/downloads/torrents 0775 root media -"
-  # cross-seed hardlinks the data it matches here: same filesystem, so a link
-  # costs nothing and the *arr see a complete file.
-  "d /data/downloads/cross-seed 2775 root media -"
-    "d /data/downloads/incomplete 0775 root media -"
-  ];
 
   # --- the tailnet --------------------------------------------------------
   # Proxmox refuses device_passthrough on this privileged container, so
@@ -89,5 +77,4 @@
     enable = true;
     openFirewall = true;
   };
-
 }

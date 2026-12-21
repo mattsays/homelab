@@ -303,9 +303,10 @@
       # prevent_destroy is what makes an accidental replace impossible — the
       # provider deletes mount point volumes together with the container.
       lifecycle = "persistent";
-      # The only privileged container in the fleet: the kernel's nfsd is not
-      # namespaced, so an unprivileged container cannot be an NFS server.
-      # Nothing else runs here — no HTTP, no parser, no torrent client.
+      # Privileged like the other media hosts: the shared library's ownership
+      # is 1:1 with the host uid table, and every consumer must see the same
+      # one. nfsd is gone (the library is a host bind mount now), so the
+      # privilege is about uid mapping, not the export.
       unprivileged = false;
       # tailscaled would need /dev/net/tun, but the provider's device passthrough
       # makes a *privileged* container refuse to start ("Device /dev/net/tun
@@ -313,14 +314,14 @@
       # comes back only together with the tailnet block in hosts/mediarr, and it
       # has to be solved differently there — or not at all.
       # passthrough = [ "/dev/net/tun" ];
+      # The library is mounted once on the node (/srv/media) and bind-mounted
+      # into every media host, so one kernel and one page cache own the
+      # filesystem. mediarr only reads it: it is the SMB gateway.
       mountPoints = [
         {
-          # The library volume, referenced by id. Never change it through a
-          # destroy: the provider deletes mount point volumes together with
-          # the container.
-          volume = "data_1tb:vm-105-disk-0";
+          volume = "/srv/media";
           path = "/data";
-          backup = false;
+          readOnly = true;
         }
       ];
       startupOrder = 1;
@@ -335,9 +336,9 @@
       domain = "downloadarr.puccia.org";
       # holds the torrents' state and the *arr databases' download history
       lifecycle = "persistent";
-      # Privileged because an unprivileged container cannot mount nfs at all on
-      # this kernel: the mount syscall is refused before it leaves the container,
-      # whatever the NFS version and whatever `features: mount=nfs` says.
+      # Privileged like every consumer of the library: the volume's ownership
+      # is 1:1 with the host, so the uid table must match everywhere. It is no
+      # longer for NFS: the library arrives as a host bind mount.
       unprivileged = false;
       # WireGuard runs inside the container, in a namespace of its own. The
       # device is created by the container itself (see hosts/downloadarr): the
@@ -345,8 +346,15 @@
       # ("Device /dev/net/tun does not exist"), the same on mediarr, while it
       # works on an unprivileged one.
       # passthrough = [ "/dev/net/tun" ];
-      # the library arrives over NFS from mediarr
-      mountTypes = [ "nfs" ];
+      # The library, read-write: the torrents write here and the imports link
+      # from here. Same path as everywhere else, or the *arr databases lose
+      # their root folders.
+      mountPoints = [
+        {
+          volume = "/srv/media";
+          path = "/data";
+        }
+      ];
       startupOrder = 2;
     };
 
@@ -358,11 +366,17 @@
       diskSize = "8G";
       domain = "controllarr.puccia.org";
       lifecycle = "ephemeral";
-      # Privileged because an unprivileged container cannot mount nfs on this
-      # kernel: the mount syscall is refused before it leaves the container,
-      # whatever the NFS version and whatever `features: mount=nfs` says.
+      # Privileged like every consumer of the library (uid table consistency);
+      # the library itself is a host bind mount, not an NFS one.
       unprivileged = false;
-      mountTypes = [ "nfs" ];
+      # Read-write: this is the host that moves finished downloads into the
+      # library, with a hard link when the filesystem allows it.
+      mountPoints = [
+        {
+          volume = "/srv/media";
+          path = "/data";
+        }
+      ];
       startupOrder = 3;
     };
 
@@ -379,7 +393,14 @@
       diskSize = "16G";
       domain = "player.puccia.org";
       lifecycle = "persistent";
+      # Privileged for the pippo NFS mounts (the player is still an NFS
+      # client for the remote library) and for the shared volume's uid table.
+      # /dev/net/tun and /dev/dri are bind-mounted by hand in
+      # /etc/pve/lxc/233.conf, because Proxmox refuses device passthrough on a
+      # privileged container; with Quick Sync available Silo transcodes on the
+      # iGPU (docs/media.md).
       unprivileged = false;
+      # The remote library is still NFS, so the container may mount it.
       mountTypes = [ "nfs" ];
       # The scratch for transcodes and prepared downloads. 64 GB on the SSD,
       # not the library HDD and not the container root: the files are large
@@ -391,11 +412,19 @@
           path = "/mnt/scratch";
           backup = false;
         }
+        # The local library, read-only, straight from the host bind mount: no
+        # NFS hop, so the player cannot write to it by construction.
+        {
+          volume = "/srv/media/movies";
+          path = "/mnt/media/movies";
+          readOnly = true;
+        }
+        {
+          volume = "/srv/media/tvshows";
+          path = "/mnt/media/tvshows";
+          readOnly = true;
+        }
       ];
-      # Privileged for the NFS mount, like the other media hosts. /dev/net/tun
-      # and /dev/dri are bind-mounted by hand in /etc/pve/lxc/233.conf, because
-      # Proxmox refuses device passthrough on a privileged container; with
-      # Quick Sync available Silo transcodes on the iGPU (docs/media.md).
       startupOrder = 4;
     };
 

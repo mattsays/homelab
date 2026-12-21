@@ -23,20 +23,11 @@ in
   ];
 
   # --- the library -------------------------------------------------------
-  # One export from mediarr, at the same path it has everywhere else: the *arr
-  # databases store absolute paths and there is no supported remap.
-  fileSystems."/data" = {
-    device = "10.0.46.230:/data";
-    fsType = "nfs";
-    options = [
-      "rw"
-      "hard"
-      "noatime"
-      "nfsvers=4.2"
-      "_netdev"
-      "x-systemd.mount-timeout=30"
-    ];
-  };
+  # /data is a Proxmox bind mount of the host's /srv/media (topology.nix):
+  # it exists before systemd starts, at the same path it has everywhere else
+  # because the *arr databases store absolute paths and there is no
+  # supported remap. No NFS client here any more: the same kernel owns the
+  # filesystem, so a hard link is a hard link.
 
   # --- secrets -----------------------------------------------------------
   sops.secrets = {
@@ -245,6 +236,17 @@ in
     };
   };
 
+  # Pin gid 1000 to match mediarr and controllarr (nixarr defaults to 169).
+  users.groups.media.gid = lib.mkForce 1000;
+
+  # Group-writable downloads (0664/0775): with fs.protected_hardlinks = 1 on
+  # mediarr, radarr/sonarr/cross-seed on controllarr can only hardlink files
+  # owned by qbittorrent when group `media` has write permission on them.
+  systemd.services.qbittorrent = {
+    serviceConfig.UMask = lib.mkForce "0002";
+    unitConfig.RequiresMountsFor = [ "/data" ];
+  };
+
   # The sync manifest, rendered by sops so the API keys never reach the store.
   # qui listens on nixarr's webuiPort and nothing opens it: nixarr's
   # openFirewall covers the raw client, which here sits behind qui in the same
@@ -260,4 +262,15 @@ in
     enable = true;
     openFirewall = true;
   };
+
+  # The Prowlarr settings sync runs at activation, right after Prowlarr and the
+  # two *arr next door have been restarted. It once read an empty API key and
+  # failed the whole deploy, then succeeded on the systemd retry. Wait for the
+  # endpoints first; the leading `-` is systemd's "ignore this failure" (there
+  # is no shell here, so `|| true` would be passed to curl as arguments).
+  systemd.services.prowlarr-sync-config.serviceConfig.ExecStartPre = lib.mkBefore [
+    "-${pkgs.curl}/bin/curl -s -o /dev/null --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:9696/ping"
+    "-${pkgs.curl}/bin/curl -s -o /dev/null --retry 30 --retry-delay 2 --retry-connrefused http://10.0.46.232:8989/ping"
+    "-${pkgs.curl}/bin/curl -s -o /dev/null --retry 30 --retry-delay 2 --retry-connrefused http://10.0.46.232:7878/ping"
+  ];
 }

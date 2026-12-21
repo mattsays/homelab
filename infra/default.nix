@@ -102,20 +102,20 @@ let
       started = host.started or true;
     }
     // lib.optionalAttrs (host ? mountPoints) {
-      # Extra volumes, e.g. the photo library. `backup` decides whether the
-      # volume goes into the PBS snapshot; the library is kept out of it and
-      # travels to Backblaze on its own.
-      # `volume` is either an existing volume ID or a datastore ID; in the second
-      # case `size` allocates a new one, which is how a disposable volume is made
-      # for a rehearsal.
+      # Extra volumes and bind mounts. A `volume` is either an existing PVE
+      # volume ID, a datastore ID (then `size` allocates a new volume), or an
+      # absolute host path: the provider turns the last one into a bind mount
+      # of a directory the node already has (here: the library mounted at
+      # /srv/media, docs/media.md). `backup` and `size` only exist for storage
+      # volumes; `readOnly` is the kernel-enforced ro of the bind for the
+      # player, and of the SMB gateway's view for mediarr.
       mount_point = map (
         mp:
-        {
-          volume = mp.volume;
-          path = mp.path;
-          backup = mp.backup or true;
-        }
-        // lib.optionalAttrs (mp ? size) { inherit (mp) size; }
+        { volume = mp.volume; path = mp.path; }
+        // lib.optionalAttrs (!(lib.hasPrefix "/" mp.volume)) (
+          { backup = mp.backup or true; } // lib.optionalAttrs (mp ? size) { inherit (mp) size; }
+        )
+        // lib.optionalAttrs (mp ? readOnly) { read_only = mp.readOnly; }
       ) host.mountPoints;
     }
     // lib.optionalAttrs (host ? passthrough) {

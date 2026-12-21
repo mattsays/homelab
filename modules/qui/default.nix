@@ -212,13 +212,22 @@ in
             "${pkgs.coreutils}/bin/true";
       };
       script = ''
-        exec ${pkgs.python3}/bin/python3 ${./apply.py} \
-          --manifest ${config.sops.templates."qui-instances.json".path} \
-          ${lib.optionalString (qui.provision.apiKeyFile != null)
-            "--api-key-file ${toString qui.provision.apiKeyFile}"} \
-          --user ${qui.provision.user} \
-          ${lib.optionalString (qui.provision.passwordFile != null)
-            "--password-file ${toString qui.provision.passwordFile}"}
+        # The activation restarts qui and qBittorrent just before this runs, and
+        # the API answers 400 for a few seconds while it initialises: one failed
+        # call used to fail the whole activation (and the deploy), even though a
+        # second later everything worked. Retry here instead.
+        for attempt in 1 2 3 4 5; do
+          ${pkgs.python3}/bin/python3 ${./apply.py} \
+            --manifest ${config.sops.templates."qui-instances.json".path} \
+            ${lib.optionalString (qui.provision.apiKeyFile != null)
+              "--api-key-file ${toString qui.provision.apiKeyFile}"} \
+            --user ${qui.provision.user} \
+            ${lib.optionalString (qui.provision.passwordFile != null)
+              "--password-file ${toString qui.provision.passwordFile}"} && exit 0
+          echo "qui-provision: attempt $attempt failed, retrying in 5s" >&2
+          sleep 5
+        done
+        exit 1
       '';
     };
   };

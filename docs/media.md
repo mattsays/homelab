@@ -1,14 +1,15 @@
 # Media
 
-Four NixOS hosts, one per job, sharing one library volume over NFS. The host
-with the torrent client sits behind a VPN and is the part that changes most; the
-player stays out of the VPN and must survive everything else.
+Four NixOS hosts, one per job, sharing one library volume: the node mounts it
+once and every host gets it as a bind mount. The host with the torrent client
+sits behind a VPN and is the part that changes most; the player stays out of the
+VPN and must survive everything else.
 
 ## The four hosts
 
 | VMID | Host | Address | Cores | Memory | Root | What | Services |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 230 | `mediarr` | .230 | 1 | 512 MB | 8 GB | the library volume and its export | NFSv4 server, tailscaled |
+| 230 | `mediarr` | .230 | 1 | 512 MB | 8 GB | the gateway to the outside | SMB (guest, read-only), tailscaled |
 | 231 | `downloadarr` | .231 | 1 | 1.5 GB | 8 GB | egress | WireGuard namespace, qbittorrent, prowlarr, flaresolverr, cross-seed, qui |
 | 232 | `controllarr` | .232 | 1 | 1 GB | 8 GB | scheduling | sonarr, radarr, recyclarr |
 | 233 | `playarr` | .233 | 2 | 3 GB | 16 GB | playback | Silo, PostgreSQL, Redis |
@@ -27,33 +28,33 @@ Two facts shape the design:
    configuration against 678 GB of media that can be downloaded again. So the
    state is backed up and the library is not (see below).
 
-## The one privileged container
+## Privilege and the uid table
 
-`mediarr` is created with `unprivileged = false`, and it is the only container in
-the fleet that is. The reason is not convenience: **the kernel's nfsd is not
-namespaced**, so an unprivileged container cannot mount `/proc/fs/nfsd` and
-cannot serve NFS at all. The alternatives were worse:
+The four media hosts run `unprivileged = false`, and the reason is ownership,
+not NFS: the library's files carry the host's uid table (root, the service
+users, the shared `media` group), and a privileged container maps them 1:1. An
+unprivileged one shifts everything by 100000, so the *arr on one host and Samba
+on another would disagree about who owns a file. Moving this corner of the fleet
+to unprivileged containers means chowning the whole tree, once, together.
 
-| Alternative | Why it lost |
-| --- | --- |
-| Export from the Proxmox node | a mount unit and an `nfsd` on the node that no `nix run` reproduces — the repo's whole thesis is that a service is a container |
-| Bind mount the directory into three containers | the node mounts the volume by hand, and every consumer needs the uid mapping shifted by 100000 |
-| Samba instead of NFS | userland and unprivileged-friendly, but hard links do not survive CIFS: every import becomes a copy |
-| The volume passed from container to container | that is not sharing, it is downtime |
-
-What `mediarr` does with the privilege is small and reviewable: no HTTP service,
-no parser, no torrent client, one export to three known addresses. The attack
-surface is `nfsd` and nothing else, and the export is read-only for the player
-so a bug there cannot delete the library.
-
-`infra/default.nix` refuses to make this easy: the default stays `true` and a host
-that wants the privilege has to say so in `topology.nix`.
+`playarr` needs a capability on top: it is still an NFS client for the remote
+library, so the container must be allowed to mount NFS.
 
 ## Sharing the volume
 
-A Proxmox mount point is a block device and it can be attached to exactly one
-container. Two containers mounting the same ext4 is not sharing, it is
-corruption. So `mediarr` owns it and exports it; the other three are NFS clients.
+A block device can be attached to exactly one place, and two mounts of the same
+ext4 is not sharing, it is corruption. The node takes it now: the volume is
+mounted once at `/srv/media`, and `topology.nix` declares it as a `mount_point`
+with an absolute host path for each media host, which the provider turns into a
+**bind mount**. A bind is the same superblock seen from several namespaces, not
+a second mount of the filesystem.
+
+| Host | Bind | Mode |
+| --- | --- | --- |
+| `mediarr` | `/srv/media` → `/data` | read-only |
+| `downloadarr` | `/srv/media` → `/data` | read-write |
+| `controllarr` | `/srv/media` → `/data` | read-write |
+| `playarr` | `/srv/media/movies` → `/mnt/media/movies`, `/srv/media/tvshows` → `/mnt/media/tvshows` | read-only |
 
 **Every writer mounts at exactly `/data`.** Not a style choice: the *arr databases
 store `/data/tvshows` and `/data/movies` as root folders, and a root folder
@@ -63,23 +64,20 @@ volume is mounted at `/data` on every writer, including `mediarr`, so the
 database and the files agree by construction. qBittorrent's save path is
 `/data/downloads/torrents` for the same reason.
 
-`playarr` is the exception: it mounts only `/data/movies` and `/data/tvshows` under
+`playarr` is the exception: it sees only `/data/movies` and `/data/tvshows` under
 `/mnt/media` (`mediaDir`), read-only. It never sees `/data` itself, which also
 holds the downloads and the games. Its transcode and prepared-download scratch
 is a volume of its own on `data_ssd`, not part of any library.
 
 ```nix
-# hosts/mediarr/default.nix
-services.nfs.server = { enable = true; exports = ''
-  /data 10.0.46.231(rw,no_subtree_check) \
-            10.0.46.232(rw,no_subtree_check) \
-            10.0.46.233(ro,no_subtree_check)
-''; };
+# topology.nix, the two shapes
+mountPoints = [ { volume = "/srv/media"; path = "/data"; } ];                    # writers
+mountPoints = [ { volume = "/srv/media"; path = "/data"; readOnly = true; } ];   # mediarr
 ```
 
-Every consumer needs one more thing from Proxmox, because the default container
-is not allowed to mount NFS inside: `mountTypes = [ "nfs" ]` in `topology.nix`,
-which `infra/default.nix` turns into `features { mount = ["nfs"] }`.
+Only the remote library still needs Proxmox's NFS feature: `mountTypes =
+[ "nfs" ]` on `playarr`, which `infra/default.nix` turns into `features { mount
+= ["nfs"] }`.
 
 **Concurrency, in practice.** NFSv4 is a multi-client filesystem: it serialises
 what the kernel serialises and adds no locks to the media files themselves. What
@@ -94,33 +92,67 @@ actually contends:
 | ownership | the uid table is static in nixpkgs, so sonarr is the same uid on every host; the shared group `media` (gid 1000) plus umask 0002 keeps a file writable for all of them |
 | CPU and I/O priority | per-container cgroups, which is the reason the hosts are separate at all |
 
-**NFS is the only hop the design adds**, and it is one host-local bridge hop:
-`vmbr1`, two containers on the same kernel, 1-3 Gbit/s against a disk that does
-150 MB/s. A few percent of CPU on `mediarr`, one boot dependency, no bottleneck.
+**The bind is not a hop at all**: the write goes from the container to the ext4
+on the same kernel. The NFS that remains is the remote library of the player,
+where the server is someone else's machine and the link is the tailnet.
+
+## SMB for the host outside the lab
+
+Sharing with a peer on the internet is a different problem: the files leave this
+kernel, so a protocol is needed anyway. `mediarr` runs Samba with a read-only,
+guest-accessible share of `/data`, reachable only on the tailnet (the interface
+is the boundary: the firewall opens 137-139/445 there and nowhere else). No
+credentials: the peer is trusted, and the share cannot write.
+
+SMB is not used inside the lab: CIFS does not carry hard links, so an import
+would become a copy.
 
 ## The volume and its storage
 
-The library is one thick LVM logical volume on `data_1tb`, attached to `mediarr`
-as a Proxmox mount point and excluded from PBS (`backup = false`).
+The library is one thick LVM logical volume on `data_1tb`, mounted by the node at
+`/srv/media` and bind-mounted into the media hosts. The node is not NixOS, so
+this is the one piece the repo documents instead of generating; its line in
+`/etc/fstab` is:
 
-If it ever moves to a ZFS pool, almost nothing above the export changes:
-`mediarr` keeps the volume, exports `/data`, and the three consumers see the same
-path over the same protocol. What changes is what the pool offers: `pct snapshot`
-starts working (a cheap undo for a bad import, not a backup), compression becomes
-possible, and the ARC has to be capped (`zfs_arc_max`) because the node has 15 GB
-and 45 GB allocated. Keep `downloads`, `movies` and `tvshows` inside **one**
-dataset: an import is a hard link, and a hard link does not cross a dataset
-boundary.
+```
+/dev/data_1tb/vm--105--disk--0 /srv/media ext4 defaults,nofail,x-systemd.device-timeout=15s 0 2
+```
 
-NFS is not a matter of taste: a block volume belongs to one container. Either
-someone re-exports it (what this design does), or the node holds the filesystem
-and bind-mounts the directory into every consumer. The second shape drops
-`mediarr`, `nfsd` and the privileged container, but it loses the enforced
-**read-only** export for the player (a bind mount has no read-only guarantee from
-the provider), native ownership (every consumer would be unprivileged, so the
-tree would have to be owned `100000+uid`), and per-volume snapshots and quotas.
-The export stays until the privileged container becomes a bigger problem than
-the read-only guarantee.
+`nofail` is deliberate: a flaky USB disk must not keep the node from booting or
+the lab from coming up. The price is silence: if the disk is missing, `/srv/media`
+is an empty directory on the root filesystem and every bind delivers an empty
+library. `findmnt /srv/media` is the first check when an application "lost" its
+media.
+
+If it ever moves to a ZFS pool, almost nothing above changes: the node mounts
+the dataset, the binds stay. What changes is what the pool offers: `pct snapshot`
+starts working (a cheap undo for a bad import, not a backup), compression
+becomes possible, and the ARC has to be capped (`zfs_arc_max`) because the node
+has 15 GB and 45 GB allocated. Keep `downloads`, `movies` and `tvshows` inside
+**one** dataset: an import is a hard link, and a hard link does not cross a
+dataset boundary.
+
+## Moving the volume to the host (one-time)
+
+The provider deletes mount-point volumes together with the container, so the
+volume is detached in Proxmox *before* the change that removes it from
+`topology.nix` is applied:
+
+```bash
+# 1. stop the media hosts: the volume is theirs until they stop
+pct stop 233; pct stop 232; pct stop 231; pct stop 230
+# 2. detach it from mediarr: the data stays on data_1tb
+pct set 230 -delete mp0
+pct set 230 -delete unused0
+# 3. mount it once on the node (UUID from blkid)
+mkdir -p /srv/media
+#   UUID=... /srv/media ext4 defaults,nofail,x-systemd.device-timeout=15s 0 2 >> /etc/fstab
+systemctl daemon-reload && mount /srv/media
+# 4. apply: the binds are appended in place, nothing is recreated
+nix run .#infra-apply
+pct start 230; pct start 231; pct start 232; pct start 233
+nix run .#deploy -- mediarr      # then the other three, one at a time
+```
 
 ## The VPN, declared
 

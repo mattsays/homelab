@@ -72,7 +72,7 @@ the containers.
 | 220 | `singbox` | `10.0.46.220` | both halves of the public 443: VLESS+REALITY (TCP), Hysteria 2 (UDP) |
 | 221 | `wireguard` | `10.0.46.221` | WireGuard hub, the lab's own VPN |
 | 222 | `nextcloud` | `10.0.46.222` | file cloud, calendar, contacts, Deck, Notes |
-| 230 | `mediarr` | `10.0.46.230` | media library volume and its NFS export |
+| 230 | `mediarr` | `10.0.46.230` | media gateway: SMB share (guest, read-only) over the tailnet |
 | 231 | `downloadarr` | `10.0.46.231` | torrent client behind the VPN, Prowlarr, qui |
 | 232 | `controllarr` | `10.0.46.232` | Sonarr, Radarr, recyclarr |
 | 233 | `playarr` | `10.0.46.233` | Silo player |
