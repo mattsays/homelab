@@ -58,29 +58,6 @@ in
 
   services.prowlarr.configXml = "${config.nixarr.stateDir}/prowlarr/config.xml";
 
-  # EZTV would be next, and it cannot be: Prowlarr 3.0.2 runs the indexer test
-  # without the proxy even when proxyId is set, and refuses to save it
-  # ("blocked by CloudFlare Protection"). The interface has an "add anyway" that
-  # the API does not; it is the one indexer that has to be clicked in.
-
-  # The one indexer nixarr cannot create: its test needs the proxy, which does
-  # not exist yet at that point. The module creates it disabled (the test is
-  # skipped) and enables it with forceSave against the declared values.
-  services.prowlarr.indexers.EZTV = {
-    sortName = "eztv";
-    fields = {
-      "baseSettings.limitsUnit" = 0;
-      "torrentBaseSettings.seedRatio" = 1;
-      "torrentBaseSettings.seedTime" = 1440;
-      "torrentBaseSettings.preferMagnetUrl" = false;
-    };
-    settings = {
-      enable = true;
-      priority = 2;
-      tags = [ "flare" ];
-    };
-  };
-
   # Prowlarr grabs through the client it has inside the same namespace as the
   # tunnel: from the host network that is the bridge address, not 127.0.0.1.
   services.prowlarr.downloadClients.qBittorrent = {

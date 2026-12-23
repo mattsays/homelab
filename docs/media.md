@@ -421,21 +421,13 @@ git:
    encrypted whole (sops binary mode) and read at activation, so neither the
    names nor the keys are ever in the store.
 
-```nix
-# hosts/downloadarr/default.nix
-services.prowlarr.indexers."EZTV" = {
-  implementation = "Cardigann";
-  settings = { enable = true; priority = 2; };
-  fields = { definitionFile = "eztv"; baseUrl = "https://eztvx.to/"; };
-};
-```
-
-Most indexers are not written in Nix: `hosts/downloadarr/indexers.enc` holds
-them field by field — names, sort names, keys, priorities — as one
-sops-encrypted JSON document. EZTV stays declared in Nix because it needs the
-proxy to exist first; the rest are read from that file at activation. The check
-that matters: a round trip of the manifest against the live configuration
-returns `unchanged`, which proves the declaration and the reality agree.
+All the indexers are in `hosts/downloadarr/indexers.enc`: names, sort names,
+keys, priorities, tags, field by field, as one sops-encrypted JSON document read
+at activation. Creating one that sits behind Cloudflare still works: the module
+creates it disabled (the test is skipped) and enables it with `forceSave`
+against the declared values. The check that matters: a round trip of the
+manifest against the live configuration returns `unchanged`, which proves the
+declaration and the reality agree.
 
 Prowlarr's own API key is not distributed either: it is the one Prowlarr
 generates for itself in `config.xml`, which the unit reads at boot.
