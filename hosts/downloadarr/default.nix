@@ -34,9 +34,6 @@ in
     downloadarr_wireguard.sopsFile = ./secrets.yaml;
     qui_password.sopsFile = ./secrets.yaml;
     prowlarr_password.sopsFile = ./secrets.yaml;
-    prowlarr_itatorrents_apikey.sopsFile = ./secrets.yaml;
-    prowlarr_retrotoon_apikey.sopsFile = ./secrets.yaml;
-    prowlarr_shareisland_apikey.sopsFile = ./secrets.yaml;
 
     # The indexer list as one JSON document: names, sort names and API keys.
     # Encrypted whole, so none of it is readable in git.
