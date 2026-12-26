@@ -214,6 +214,9 @@
         QBITTORRENT_URL = "http://10.0.46.231:8085";
         QBITTORRENT_CATEGORY = "romarr";
 
+        # Compressatorium sidecar on the internal `romarr` podman network.
+        COMPRESSATORIUM_URL = "http://compressatorium:8080";
+
         # Kanidm OIDC (client registered in hosts/kanidm/default.nix).
         ROMARR_OIDC_ENABLED = "true";
         ROMARR_OIDC_ISSUER = "https://id.puccia.org/oauth2/openid/romarr";
@@ -221,6 +224,7 @@
         ROMARR_OIDC_DISPLAY_NAME = "Kanidm";
         ROMARR_OIDC_SCOPES = "openid profile email";
       };
+      extraOptions = [ "--network=romarr" ];
       volumes = [
         "/var/lib/romarr:/config"
         "/mnt/roms/library:/mnt/roms/library"
@@ -229,17 +233,85 @@
         "/data/downloads/torrents/romarr:/data/downloads/torrents/romarr:ro"
       ];
     };
+
+    # Compressatorium: multi-tool game image converter (dolphin-tool for RVZ/ISO,
+    # chdman, etc.) used by ROMarr for format conversions and decompression.
+    # Stays internal on the `romarr` podman network with no host port exposed.
+    containers.compressatorium = {
+      image = "ghcr.io/pacnpal/compressatorium:4.6.2";
+      extraOptions = [ "--network=romarr" ];
+      environment = {
+        PUID = "994";
+        PGID = "993";
+        TZ = "Europe/Rome";
+        CHD_MODE = "webui";
+        COMPRESSATORIUM_MOUNT_ROOT = "/mnt/roms/library";
+        CHD_TEMP_DIR = "/mnt/roms/compressatorium-temp";
+        MAX_CONCURRENT_JOBS = "1";
+        COMPRESSATORIUM_TOOL_NICE = "10";
+        COMPRESSATORIUM_TOOL_IOPRIO_CLASS = "2";
+        COMPRESSATORIUM_TOOL_IOPRIO_LEVEL = "6";
+      };
+      volumes = [
+        "/var/lib/compressatorium:/config"
+        "/mnt/roms/library:/mnt/roms/library"
+        # Keep temp conversions on the 100 GB library volume, outside library/,
+        # so the 16 GB root disk doesn't fill up and romm-watcher ignores them.
+        "/mnt/roms/compressatorium-temp:/mnt/roms/compressatorium-temp"
+      ];
+    };
+  };
+
+  systemd.tmpfiles.rules = [
+    "d /var/lib/compressatorium 0750 romm romm -"
+    "d /mnt/roms/compressatorium-temp 0750 romm romm -"
+  ];
+
+  # Internal bridge network so romarr resolves http://compressatorium:8080 by
+  # container name without opening another port on the host.
+  systemd.services.podman-network-romarr = {
+    description = "Create internal podman network for ROMarr and Compressatorium";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = pkgs.writeShellScript "podman-network-romarr" ''
+        ${pkgs.podman}/bin/podman network exists romarr || \
+          ${pkgs.podman}/bin/podman network create romarr
+      '';
+    };
+  };
+
+  systemd.services.podman-compressatorium = {
+    wants = [
+      "network-online.target"
+      "podman-network-romarr.service"
+    ];
+    after = lib.mkAfter [
+      "network-online.target"
+      "podman-network-romarr.service"
+    ];
+    unitConfig.RequiresMountsFor = [
+      "/mnt/roms"
+      "/var/lib/romm/library"
+    ];
   };
 
   systemd.services.podman-romarr = {
     wants = [
       "network-online.target"
       "romm-provision-tokens.service"
+      "podman-network-romarr.service"
+      "podman-compressatorium.service"
     ];
     after = lib.mkAfter [
       "network-online.target"
       "romm.service"
       "romm-provision-tokens.service"
+      "podman-network-romarr.service"
+      "podman-compressatorium.service"
     ];
     unitConfig.RequiresMountsFor = [
       "/mnt/roms"
