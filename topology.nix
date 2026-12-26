@@ -476,5 +476,22 @@
       lifecycle = "persistent";
     };
 
+    # --- Remote Linux builder ---------------------------------------------
+    #
+    # x86_64-linux builder for the Mac (nix-darwin distributedBuilds) and heavy
+    # derivations like silo-server. LXC shares the host kernel so RAM is only
+    # consumed on demand; infra/default.nix sets swap = memory (8G + 8G).
+    builder = {
+      vmid = 225;
+      ip = "10.0.46.225";
+      cores = 4;
+      memory = 8192;
+      diskSize = "50G";
+      domain = "builder.puccia.org";
+      # Only holds the /nix/store build cache; safe to recreate.
+      lifecycle = "ephemeral";
+      startupOrder = 8;
+    };
+
   };
 }

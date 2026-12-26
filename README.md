@@ -79,6 +79,7 @@ the containers.
 | 240 | `romm` | `10.0.46.240` | ROM library, metadata and saves |
 | 223 | `t3code` | `10.0.46.223` | T3 Code server on its own 50 GB volume |
 | 224 | `courses` | `10.0.46.224` | static course hub (`courses.puccia.org`), published from `~/Documents/Courses` |
+| 225 | `builder` | `10.0.46.225` | remote `x86_64-linux` Nix builder for the Mac |
 
 ## Adding a service
 
