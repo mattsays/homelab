@@ -13,6 +13,11 @@ nginx, rsync and a persistent root disk with:
 /srv/courses/current                 symlink to the active release
 ```
 
+Caching: nginx marks `index.html` and the JSON payloads `no-cache` (the
+browser keeps them but revalidates against the ETag), while the hashed files
+under `assets/` and `hub-assets/` are `immutable` for a year. A plain reload
+is therefore enough to see a new publish.
+
 ## Publishing changes
 
 Notes, slides and notebooks live in `~/Documents/Courses`. After editing,
