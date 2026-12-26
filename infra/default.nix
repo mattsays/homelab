@@ -127,7 +127,7 @@ let
       }) host.passthrough;
     }
     // lib.optionalAttrs (host ? startupOrder) {
-      # Boot ordering, relative to the other containers that declare one.
+      # Boot ordering from topology.nix: lower starts first and stops last.
       startup = [
         {
           order = toString host.startupOrder;

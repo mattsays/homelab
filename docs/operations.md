@@ -33,6 +33,22 @@ A deploy with nothing to change prints *No changes* and never prompts — OpenTo
 asks only when the plan is non-empty, which is exactly when you want to look.
 `HOMELAB_YES=1` skips the question for unattended runs.
 
+## Startup order
+
+Every container declares `startupOrder` in `topology.nix`. Proxmox starts lower
+orders first, stops them last, and starts containers sharing an order by VMID.
+The tiers encode the dependency chain:
+
+| Order | What | Why |
+| --- | --- | --- |
+| 0 | `dns`, `tailscale`, `singbox`, `wireguard` | DNS and the network tunnels |
+| 1 | `caddy` | every public name goes through the proxy |
+| 2 | `ddns`, `exit` | public record and the tailnet exit node |
+| 3 | `kanidm` | identity provider, before every OIDC client |
+| 4–7 | `mediarr`, `downloadarr`, `controllarr`, `playarr` | the media chain in dependency order |
+| 8 | the other services | independent of each other |
+| 9 | `firefox` | `onboot=0`, started by hand |
+
 ## Updating the base image
 
 Only when `modules/base.nix` changes, and only for containers created later.

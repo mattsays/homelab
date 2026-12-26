@@ -12,6 +12,15 @@
   template = "local:vztmpl/nixos-image-lxc-proxmox-26.11.20261201.3fa8acb-x86_64-linux.tar.xz";
 
   hosts = {
+    # Boot order: Proxmox starts lower numbers first and stops them last (same
+    # order starts in VMID order). The tiers follow the dependency chain:
+    #   0  internal DNS and the network tunnels
+    #   1  reverse proxy
+    #   2  DDNS and the tailnet exit node
+    #   3  identity, before every OIDC client
+    #   4-7 the media chain, in dependency order
+    #   8  independent services
+    #   9  firefox, onboot=0 and started by hand
     caddy = {
       vmid = 201;
       ip = "10.0.46.201";
@@ -21,8 +30,8 @@
       domain = "net.puccia.org";
       # holds the ACME account and the certificates
       lifecycle = "persistent";
-      # Start first: everything else is reached through the proxy.
-      startupOrder = 0;
+      # Right after DNS: everything else is reached through the proxy.
+      startupOrder = 1;
     };
 
     dns = {
@@ -34,6 +43,8 @@
       domain = "dns.puccia.org";
       # every record is generated, nothing to keep here
       lifecycle = "ephemeral";
+      # Every container resolves through it: start first, stop last.
+      startupOrder = 0;
     };
 
     beszel = {
@@ -45,6 +56,7 @@
       domain = "beszel.puccia.org";
       # holds the metrics history and the system registry
       lifecycle = "persistent";
+      startupOrder = 8;
     };
 
     vaultwarden = {
@@ -56,6 +68,7 @@
       domain = "vw.puccia.org";
       # holds the vault database: never destroy
       lifecycle = "persistent";
+      startupOrder = 8;
     };
 
     ntfy = {
@@ -67,6 +80,7 @@
       domain = "ntfy.puccia.org";
       # holds user.db: the users, their tokens and the topic ACLs
       lifecycle = "persistent";
+      startupOrder = 8;
     };
 
     homebox = {
@@ -78,6 +92,7 @@
       domain = "inventory.puccia.org";
       # holds the inventory database and the item photos
       lifecycle = "persistent";
+      startupOrder = 8;
     };
 
     scrutiny = {
@@ -90,6 +105,7 @@
       domain = "smart.puccia.org";
       # holds the SMART history database (SQLite)
       lifecycle = "persistent";
+      startupOrder = 8;
     };
 
     myspeed = {
@@ -101,6 +117,7 @@
       domain = "fast.puccia.org";
       # holds the speed test history database
       lifecycle = "persistent";
+      startupOrder = 8;
     };
 
     kanidm = {
@@ -112,6 +129,8 @@
       domain = "id.puccia.org";
       # holds the identities, the webauthn credentials and the OIDC clients
       lifecycle = "persistent";
+      # The OIDC clients below start after it.
+      startupOrder = 3;
     };
 
     couchdb = {
@@ -123,6 +142,7 @@
       domain = "couchdb.puccia.org";
       # holds the Obsidian sync database (3.6 GB)
       lifecycle = "persistent";
+      startupOrder = 8;
     };
 
     tailscale = {
@@ -135,6 +155,7 @@
       # the node identity (address in the tailnet) lives in tailscaled.state
       lifecycle = "persistent";
       passthrough = [ "/dev/net/tun" ];
+      startupOrder = 0;
     };
 
     exit = {
@@ -147,6 +168,7 @@
       # advertises itself as an exit node
       lifecycle = "persistent";
       passthrough = [ "/dev/net/tun" ];
+      startupOrder = 2;
     };
 
     wireguard = {
@@ -158,6 +180,7 @@
       domain = "wireguard.puccia.org";
       # holds nothing but keys that already live in sops
       lifecycle = "ephemeral";
+      startupOrder = 0;
     };
 
     singbox = {
@@ -171,6 +194,7 @@
       # Holds the ACME certificate for ddns.puccia.org. Recreating the
       # container reissues it, and Let's Encrypt counts duplicate certificates.
       lifecycle = "persistent";
+      startupOrder = 0;
     };
 
     anki = {
@@ -182,6 +206,7 @@
       domain = "anki.puccia.org";
       # holds the synchronized collections and their media
       lifecycle = "persistent";
+      startupOrder = 8;
     };
 
     peanut = {
@@ -193,6 +218,7 @@
       domain = "nut.puccia.org";
       # the container keeps a small config volume, the rest is in the browser
       lifecycle = "persistent";
+      startupOrder = 8;
     };
 
     firefox = {
@@ -205,6 +231,7 @@
       # a browser used now and then: never at boot, only when asked
       startOnBoot = false;
       lifecycle = "persistent";
+      startupOrder = 9;
     };
 
     immich = {
@@ -215,6 +242,7 @@
       diskSize = "24G";
       domain = "photos.puccia.org";
       lifecycle = "persistent";
+      startupOrder = 8;
       # The library and the database dumps live on their own volume. It is
       # excluded from PBS on purpose: photos and dumps go to Backblaze.
       mountPoints = [
@@ -238,6 +266,7 @@
       domain = "cloud.puccia.org";
       # holds the database, config.php and the user data
       lifecycle = "persistent";
+      startupOrder = 8;
       mountPoints = [
         {
           # The user data volume on data_ssd.
@@ -266,6 +295,7 @@
       domain = "romm.puccia.org";
       # The library and the database: neither is rebuilt by a deploy.
       lifecycle = "persistent";
+      startupOrder = 8;
       # The library volume (its Proxmox id keeps the VMID it was created under;
       # the volume was re-attached, never copied), plus qBittorrent's `romarr`
       # category directory read-only at the exact path qBittorrent reports so
@@ -292,6 +322,7 @@
       diskSize = "8G";
       domain = "ddns.puccia.org";
       lifecycle = "ephemeral";
+      startupOrder = 2;
     };
 
     # --- the media stack: one host per job (docs/media.md) ----------------
@@ -331,7 +362,8 @@
           readOnly = true;
         }
       ];
-      startupOrder = 1;
+      # Media chain: the gateway first, then egress, control and player.
+      startupOrder = 4;
     };
 
     downloadarr = {
@@ -362,7 +394,7 @@
           path = "/data";
         }
       ];
-      startupOrder = 2;
+      startupOrder = 5;
     };
 
     controllarr = {
@@ -384,7 +416,7 @@
           path = "/data";
         }
       ];
-      startupOrder = 3;
+      startupOrder = 6;
     };
 
     playarr = {
@@ -432,7 +464,7 @@
           readOnly = true;
         }
       ];
-      startupOrder = 4;
+      startupOrder = 7;
     };
 
     # --- T3 Code ----------------------------------------------------------
@@ -450,6 +482,7 @@
       domain = "t3.puccia.org";
       # Holds the T3 database, provider logins and the projects on the volume.
       lifecycle = "persistent";
+      startupOrder = 8;
       mountPoints = [
         {
           volume = "local-lvm";
@@ -474,6 +507,7 @@
       domain = "courses.puccia.org";
       # Holds the built site releases; republish after recreating.
       lifecycle = "persistent";
+      startupOrder = 8;
     };
 
     # --- Remote Linux builder ---------------------------------------------
