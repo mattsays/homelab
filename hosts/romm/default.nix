@@ -9,6 +9,8 @@
 # are on the container's root filesystem, which is what the PBS snapshot saves.
 {
   config,
+  lib,
+  pkgs,
   ...
 }:
 {
@@ -59,6 +61,13 @@
     };
   };
 
+  # Work around nixpkgs' romm-5.4.1 wrapper only listening on `high default low`:
+  # RomM 5.4.1 routes library scans to the `scans` queue (and streaming jobs to
+  # `streaming`), refusing scans with "No scan worker is listening" otherwise.
+  systemd.services.romm-worker.serviceConfig.ExecStart = lib.mkForce (
+    "${config.services.romm.package}/bin/romm-worker scans streaming"
+  );
+
   # The module fixes the library at ${dataDir}/library; the 100 GB volume is
   # attached at /mnt/roms (topology.nix) and bound there.
   fileSystems."/var/lib/romm/library" = {
@@ -74,6 +83,174 @@
     key = "env";
   };
 
-  # nginx, for Caddy only: the API stays on loopback.
-  networking.firewall.allowedTCPPorts = [ 80 ];
+  # ROMarr: the *arr companion for games, running as the upstream OCI image so
+  # ROM Hub (with pyseccomp sandbox), libarchive-tools, git, igir, rclone and
+  # innoextract are all bundled out of the box.
+  #
+  # PROWLARR_API_KEY, ROMARR_OIDC_CLIENT_SECRET, ROMARR_API_KEY and
+  # LIBRARY_API_KEY are loaded from sops via environmentFiles.
+  sops.secrets."romarr_env" = {
+    sopsFile = ./secrets.yaml;
+    key = "romarr_env";
+    owner = "root";
+    group = "root";
+    mode = "0400";
+    restartUnits = [ "podman-romarr.service" ];
+  };
+
+  # Client API token shared between RomM (stored SHA-256 hashed in
+  # public.client_tokens) and ROMarr (via LIBRARY_API_KEY in romarr_env).
+  sops.secrets."romm_romarr_token" = {
+    sopsFile = ./secrets.yaml;
+    key = "romm_romarr_token";
+    owner = "postgres";
+    group = "postgres";
+    mode = "0400";
+    restartUnits = [ "romm-provision-tokens.service" ];
+  };
+
+  # Declaratively reconcile RomM client API tokens from sops into PostgreSQL.
+  # Rotating a token in secrets.yaml updates the row in place.
+  systemd.services.romm-provision-tokens = {
+    description = "Provision declarative RomM client API tokens";
+    wantedBy = [ "multi-user.target" ];
+    after = [
+      "postgresql.service"
+      "romm.service"
+    ];
+    wants = [ "postgresql.service" ];
+    before = [ "podman-romarr.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      User = "postgres";
+      Group = "postgres";
+      ExecStart = pkgs.writeShellScript "romm-provision-tokens" ''
+        set -euo pipefail
+
+        provision_token() {
+          local name="$1"
+          local username="$2"
+          local scopes="$3"
+          local token_file="$4"
+
+          local raw hash
+          raw="$(${pkgs.coreutils}/bin/tr -d '\r\n' < "$token_file")"
+          if [ -z "$raw" ]; then
+            echo "romm-provision-tokens: empty token for $name" >&2
+            exit 1
+          fi
+          hash="$(printf '%s' "$raw" | ${pkgs.coreutils}/bin/sha256sum | ${pkgs.coreutils}/bin/cut -d' ' -f1)"
+
+          ${pkgs.postgresql}/bin/psql -v ON_ERROR_STOP=1 -d romm \
+            -v t_name="$name" \
+            -v t_user="$username" \
+            -v t_scopes="$scopes" \
+            -v t_hash="$hash" <<'SQL'
+        WITH target_user AS (
+          SELECT id FROM public.users WHERE username = :'t_user' LIMIT 1
+        ),
+        updated AS (
+          UPDATE public.client_tokens ct
+          SET hashed_token = :'t_hash',
+              scopes = :'t_scopes',
+              expires_at = NULL,
+              updated_at = CURRENT_TIMESTAMP
+          FROM target_user tu
+          WHERE ct.user_id = tu.id
+            AND ct.name = :'t_name'
+            AND (ct.hashed_token <> :'t_hash' OR ct.scopes <> :'t_scopes' OR ct.expires_at IS NOT NULL)
+          RETURNING ct.id
+        )
+        INSERT INTO public.client_tokens (user_id, name, hashed_token, scopes, expires_at)
+        SELECT tu.id, :'t_name', :'t_hash', :'t_scopes', NULL
+        FROM target_user tu
+        WHERE NOT EXISTS (
+          SELECT 1 FROM public.client_tokens ct
+          WHERE ct.user_id = tu.id AND ct.name = :'t_name'
+        );
+        SQL
+        }
+
+        provision_token \
+          "romarr" \
+          "mattia" \
+          "roms.read platforms.read collections.read tasks.run" \
+          "${config.sops.secrets."romm_romarr_token".path}"
+      '';
+    };
+  };
+
+  virtualisation.oci-containers = {
+    backend = "podman";
+
+    containers.romarr = {
+      image = "ghcr.io/blizzhacker/romarr:1.31.1";
+      ports = [ "6868:6868" ];
+      environmentFiles = [ config.sops.secrets."romarr_env".path ];
+      environment = {
+        # Match the host `romm` user (uid 994, gid 993) so ROMarr can read and
+        # write /mnt/roms/library without permission conflicts.
+        PUID = "994";
+        PGID = "993";
+        UMASK = "002";
+        TZ = "Europe/Rome";
+
+        ROMARR_HOST = "0.0.0.0";
+        ROMARR_PORT = "6868";
+        ROMARR_DATA = "/config/romarr.json";
+        ROM_HUB_HOME = "/config/rom-hub";
+        ROMARR_PUBLIC_URL = "https://romarr.puccia.org";
+
+        # Local RomM library on the shared 100 GB volume. RomM stores every
+        # platform directly under /mnt/roms/library/roms/<platform>/.
+        LIBRARY_KIND = "romm";
+        LIBRARY_PATH = "/mnt/roms/library/roms";
+        LIBRARY_URL = "https://romm.puccia.org";
+
+        # Prowlarr and qBittorrent on downloadarr (10.0.46.231).
+        # qBittorrent whitelists 10.0.46.0/24 in AuthSubnetWhitelist.
+        PROWLARR_URL = "http://10.0.46.231:9696";
+        QBITTORRENT_URL = "http://10.0.46.231:8085";
+        QBITTORRENT_CATEGORY = "romarr";
+
+        # Kanidm OIDC (client registered in hosts/kanidm/default.nix).
+        ROMARR_OIDC_ENABLED = "true";
+        ROMARR_OIDC_ISSUER = "https://id.puccia.org/oauth2/openid/romarr";
+        ROMARR_OIDC_CLIENT_ID = "romarr";
+        ROMARR_OIDC_DISPLAY_NAME = "Kanidm";
+        ROMARR_OIDC_SCOPES = "openid profile email";
+      };
+      volumes = [
+        "/var/lib/romarr:/config"
+        "/mnt/roms/library:/mnt/roms/library"
+        # qBittorrent's `romarr` category dir bind-mounted from the node at the
+        # exact path qBittorrent reports, so no Remote Path Mapping is needed.
+        "/data/downloads/torrents/romarr:/data/downloads/torrents/romarr:ro"
+      ];
+    };
+  };
+
+  systemd.services.podman-romarr = {
+    wants = [
+      "network-online.target"
+      "romm-provision-tokens.service"
+    ];
+    after = lib.mkAfter [
+      "network-online.target"
+      "romm.service"
+      "romm-provision-tokens.service"
+    ];
+    unitConfig.RequiresMountsFor = [
+      "/mnt/roms"
+      "/var/lib/romm/library"
+      "/data/downloads/torrents/romarr"
+    ];
+  };
+
+  # 80: RomM nginx (for Caddy only); 6868: ROMarr (for Caddy only).
+  networking.firewall.allowedTCPPorts = [
+    80
+    6868
+  ];
 }

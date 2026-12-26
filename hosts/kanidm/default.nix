@@ -106,6 +106,21 @@
         ];
       };
 
+      systems.oauth2.romarr = {
+        displayName = "ROMarr";
+        # The callback ROMarr serves for the authorization code; Kanidm
+        # compares it character by character.
+        originUrl = "https://romarr.puccia.org/oidc/callback";
+        originLanding = "https://romarr.puccia.org/";
+        basicSecretFile = config.sops.secrets."romarr_oidc_secret".path;
+
+        scopeMaps.idm_all_persons = [
+          "openid"
+          "profile"
+          "email"
+        ];
+      };
+
       # The two *arr. Their callback is the one ASP.NET's OpenID Connect
       # handler uses by default, and Kanidm compares it character by character.
       systems.oauth2.sonarr = {
@@ -294,6 +309,13 @@
   sops.secrets."romm_oidc_secret" = {
     sopsFile = ./secrets.yaml;
     key = "romm_oidc_secret";
+    owner = "kanidm";
+    mode = "0400";
+  };
+
+  sops.secrets."romarr_oidc_secret" = {
+    sopsFile = ./secrets.yaml;
+    key = "romarr_oidc_secret";
     owner = "kanidm";
     mode = "0400";
   };

@@ -266,13 +266,20 @@
       domain = "romm.puccia.org";
       # The library and the database: neither is rebuilt by a deploy.
       lifecycle = "persistent";
-      # The library volume. Its Proxmox id keeps the VMID it was created
-      # under; the volume was re-attached, never copied.
+      # The library volume (its Proxmox id keeps the VMID it was created under;
+      # the volume was re-attached, never copied), plus qBittorrent's `romarr`
+      # category directory read-only at the exact path qBittorrent reports so
+      # ROMarr can import downloads without a Remote Path Mapping.
       mountPoints = [
         {
           volume = "data_1tb:vm-127-disk-0";
           path = "/mnt/roms";
           backup = false;
+        }
+        {
+          volume = "/srv/media/downloads/torrents/romarr";
+          path = "/data/downloads/torrents/romarr";
+          readOnly = true;
         }
       ];
     };
