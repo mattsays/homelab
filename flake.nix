@@ -30,6 +30,10 @@
       url = "github:rasmus-kirk/nixarr";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Pinned unstable snapshot for packages that need newer toolchains than
+    # nixos-26.11 (currently Silo Server, matching the prebuilt store path).
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/c6886d43ba48ee635b6fdd0959ce725b4d72efd2";
   };
 
   outputs =
