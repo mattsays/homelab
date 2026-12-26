@@ -198,6 +198,12 @@ in
       # layout the library uses. The directories below are the ones mediarr
       # creates and exports.
       extraConfig = {
+        BitTorrent = {
+          "Session\\QueueingSystemEnabled" = true;
+          "Session\\MaxActiveDownloads" = 5;
+          "Session\\MaxActiveUploads" = -1;
+          "Session\\MaxActiveTorrents" = -1;
+        };
         Preferences = {
           "WebUI\\AuthSubnetWhitelist" = "192.168.15.0/24,10.0.46.0/24";
           "Downloads\\SavePath" = "/data/downloads/torrents";
