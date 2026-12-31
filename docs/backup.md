@@ -21,16 +21,17 @@ renews its certificates, and `dns`/`ddns` are generated.
 
 ## PBS vs. Backblaze B2
 
-- **PBS (nightly root-filesystem snapshots)** covers `/var/lib/homebox`
-  (inventory and photos), `/var/lib/ntfy-sh` (users, tokens, topic permissions),
-  and RomM's PostgreSQL cluster, saves, and covers.
+- **PBS (nightly root-filesystem snapshots)** covers the containers themselves
+  (including `/var/lib/ntfy-sh` for users, tokens, and topic permissions).
 - **Excluded from PBS (`backup = false`)**:
-  - RomM's 48 GB ROM volume
+  - RomM's 100 GB ROM volume
   - `t3code`'s 50 GB `local-lvm` volume (provider credentials are restored from
     sops on an empty volume; worktrees and branches come from git)
   - Media library and `playarr` scratch volumes (see [Media](media.md))
-- **Backblaze B2 (restic)** covers `vaultwarden` and `nextcloud` so their data
-  survives losing the entire Proxmox node, not just a single container.
+- **Backblaze B2 (restic)** covers **`vaultwarden`**, **`nextcloud`**,
+  **`immich`**, **`kanidm`**, **`homebox`**, and **`romm`** (DB dump, saves,
+  and covers/metadata) so their data survives losing the entire Proxmox node,
+  not just a single container.
 
 ## How a backup is made
 

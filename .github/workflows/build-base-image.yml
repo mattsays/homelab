@@ -55,13 +55,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          echo "Published template asset: ${{ steps.build.outputs.name }} (from ${{ steps.build.outputs.orig_name }})"
-          echo "topology.nix value: local:vztmpl/${{ steps.build.outputs.name }}"
-          gh release create "${{ steps.build.outputs.tag }}" \
-            "${{ steps.build.outputs.path }}" \
-            --title "NixOS Base LXC Template (${{ steps.build.outputs.tag }})" \
-            --notes "Proxmox LXC base template built from \`modules/base.nix\` at \`${GITHUB_SHA}\`.
+          tag="base-latest"
+          notes="Proxmox LXC base template built from \`modules/base.nix\` at \`${GITHUB_SHA}\`.
 
           Asset: \`${{ steps.build.outputs.name }}\` (built as \`${{ steps.build.outputs.orig_name }}\`)
-          \`topology.nix\` template: \`local:vztmpl/${{ steps.build.outputs.name }}\`" \
-            --latest
+          \`topology.nix\` template: \`local:vztmpl/${{ steps.build.outputs.name }}\`"
+          echo "Publishing template asset: ${{ steps.build.outputs.name }} (from ${{ steps.build.outputs.orig_name }})"
+          echo "topology.nix value: local:vztmpl/${{ steps.build.outputs.name }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "${{ steps.build.outputs.path }}" --clobber
+            gh release edit "$tag" \
+              --title "NixOS Base LXC Template (latest)" \
+              --notes "$notes" \
+              --latest
+          else
+            gh release create "$tag" \
+              "${{ steps.build.outputs.path }}" \
+              --title "NixOS Base LXC Template (latest)" \
+              --notes "$notes" \
+              --latest
+          fi

@@ -102,5 +102,18 @@
     "backup-notify-failure@%n.service"
   ];
 
+  # Wait briefly for Kanidm OIDC discovery after a node reboot: Homebox only
+  # retries 4 times at startup (~9s) and stays locked out of OIDC otherwise.
+  systemd.services.homebox.serviceConfig.ExecStartPre = pkgs.writeShellScript "homebox-wait-oidc" ''
+    for _ in $(seq 1 30); do
+      if ${pkgs.curl}/bin/curl -fsS -m 3 \
+        https://id.puccia.org/oauth2/openid/homebox/.well-known/openid-configuration >/dev/null 2>&1; then
+        exit 0
+      fi
+      sleep 2
+    done
+    echo "homebox-wait-oidc: Kanidm discovery still unreachable after 60s, starting anyway" >&2
+  '';
+
   networking.firewall.allowedTCPPorts = [ 3100 ];
 }
