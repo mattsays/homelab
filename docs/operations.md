@@ -123,9 +123,8 @@ systemctl restart nfs-idmapd           # the fix, ~0 impact with sec=sys
 
 ## Rolling back
 
-Colmena switches to the new generation via `switch-to-configuration` (it does
-not have deploy-rs magic rollback). For anything with state, prefer a Proxmox
-snapshot before the change:
+Colmena switches to the new generation via `switch-to-configuration`. For
+anything with state, prefer a Proxmox snapshot before the change:
 
 ```bash
 pct snapshot <vmid> before-<what>

@@ -38,3 +38,9 @@ each keeps its own local `/nix/store`).
 `singbox` carries the tunnel a remote workstation often uses, so restarting it
 cuts remote SSH sessions. Deploy from `builder` in the LAN (or run the switch
 detached on the node, as described in `docs/network.md`).
+
+## Docs describe the current state
+
+Documentation (`README.md`, `docs/`, `AGENTS.md`, and code comments) must
+describe the **current state** of the repository and configuration. Do not
+record past decisions, replaced tools, or migration history.

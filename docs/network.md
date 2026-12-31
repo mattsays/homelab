@@ -106,17 +106,10 @@ for `puccia.org` pointing at `10.0.46.204`.
 
 ## Deploying the host that carries your own connection
 
-`singbox` serves the tunnel the workstation is often connected through. Both
-`deploy-rs` and `switch-to-configuration` restart it, so the SSH session the
-deploy runs on dies in the middle of the activation, the confirmation never
-arrives, and deploy-rs rolls the generation back — even though the activation
-itself had succeeded.
-
-Two ways out:
-
-- deploy from a machine that reaches the container without going through the
-  tunnel (something on the LAN, or the Proxmox console);
-- or do the last step by hand, detached, so the drop does not kill it:
+`singbox` serves the tunnel a remote workstation is often connected through, and
+restarting it drops any SSH session carried over that tunnel. Deploy `singbox`
+from `builder` (`10.0.46.225`) in the LAN so the deploy session does not traverse
+the tunnel, or run the switch detached on the Proxmox node:
 
 ```bash
 nix copy --to ssh://root@10.0.46.220 <toplevel>
