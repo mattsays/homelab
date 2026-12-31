@@ -14,12 +14,19 @@ sops -d secrets/homelab.yaml       # look inside
 sops hosts/caddy/secrets.yaml      # edit in place, re-encrypted on save
 ```
 
+If `sops` is not in `PATH`, run it with:
+
+```bash
+SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt" \
+  nix shell nixpkgs#sops -c sops …
+```
+
 | File | Encrypted for | Contains |
 | --- | --- | --- |
-| `secrets/homelab.yaml` | Mac + recovery | the Proxmox token, used by the deploy app |
-| `secrets/hostkeys.yaml` | Mac + recovery | one age key per VMID |
-| `hosts/<svc>/secrets.yaml` | that VMID + Mac + recovery | the service's own values |
-| `secrets/beszel-token.yaml` | every VMID + Mac + recovery | agent token and the hub's public key |
+| `secrets/homelab.yaml` | admin + recovery | the Proxmox API token, used by `infra-apply` |
+| `secrets/hostkeys.yaml` | admin + recovery | one age key per VMID |
+| `hosts/<svc>/secrets.yaml` | that VMID + admin + recovery | the service's own values |
+| `secrets/beszel-token.yaml` | every VMID + admin + recovery | agent token and the hub's public key |
 
 ## In the module
 
@@ -43,15 +50,15 @@ want `VAR=value`. A service that takes a path to a value only needs the first.
 
 | Key | Where |
 | --- | --- |
-| daily | `~/.config/sops/age/keys.txt` on the Mac |
-| recovery | **outside this machine** |
+| daily | `~/.config/sops/age/keys.txt` on the admin machine (e.g. `builder`, `10.0.46.225`) |
+| recovery | **outside that machine** |
 
 `.sops.yaml` encrypts every file to both. The per-VMID keys are themselves
 encrypted in `secrets/hostkeys.yaml`, so they are not a third thing to keep.
 
-If the Mac is lost: put the recovery key in place, add the new machine's public
-key with `age-keygen -y`, `sops updatekeys` every file, and drop the old
-recipient.
+If the admin machine is lost: put the recovery key in place, add the new
+machine's public key with `age-keygen -y`, run `sops updatekeys -y` on every
+file, and drop the old recipient.
 
 ## Adding a host or a secret
 
@@ -59,7 +66,8 @@ To add a host: generate an age key, store it in `secrets/hostkeys.yaml`, add its
 public half to `.sops.yaml` and a `creation_rule` for its file.
 
 To add a secret: `sops hosts/<svc>/secrets.yaml`, declare it in that host's
-`default.nix`, deploy. The container decrypts it itself at activation.
+`default.nix`, and run `colmena apply --on <svc>` on `builder`. The container
+decrypts it itself at activation.
 
 To remove or recreate a host, its age key goes with it: the key is bound to the
 VMID. On removal, delete `host_<vmid>` from `secrets/hostkeys.yaml`, the anchor

@@ -4,14 +4,6 @@
 # nixarr declares the services, confines qBittorrent to a WireGuard namespace,
 # and syncs Prowlarr's indexers through its API.
 { config, lib, pkgs, inputs, ... }:
-let
-
-  # The API keys, plain, in a file that is not in git: nixarr writes its sync
-  # manifest into the store, and Nix cannot decrypt sops at evaluation time.
-  keys =
-    if builtins.pathExists ../../secrets/keys.nix then import ../../secrets/keys.nix else { };
-
-in
 {
   imports = [
     ../../modules/arr
@@ -34,6 +26,16 @@ in
     downloadarr_wireguard.sopsFile = ./secrets.yaml;
     qui_password.sopsFile = ./secrets.yaml;
     prowlarr_password.sopsFile = ./secrets.yaml;
+    prowlarr_apikey.sopsFile = ./secrets.yaml;
+    # Owned by prowlarr so nixarr's prowlarr-sync-config can read them directly.
+    sonarr_apikey = {
+      sopsFile = ./secrets.yaml;
+      owner = "prowlarr";
+    };
+    radarr_apikey = {
+      sopsFile = ./secrets.yaml;
+      owner = "prowlarr";
+    };
 
     # The indexer list as one JSON document: names, sort names and API keys.
     # Encrypted whole, so none of it is readable in git.
@@ -47,16 +49,30 @@ in
   # login is not required from localhost.
   # nixarr starts Prowlarr with -data= elsewhere and leaves dataDir at its
   # default, so the module is told where the file really is.
-  # The key the lab expects from Prowlarr: written into config.xml before every
-  # start, so a fresh instance has it too.
-  services.prowlarr.apiKey = keys.prowlarr or null;
-
   # The indexer list, rendered from sops at activation: this module applies it
   # through the API instead of nixarr's sync, whose manifest keeps secrets in
   # the store.
   services.prowlarr.indexersFile = config.sops.secrets.prowlarr_indexers.path;
 
   services.prowlarr.configXml = "${config.nixarr.stateDir}/prowlarr/config.xml";
+
+  # Pin Prowlarr's API key from sops before each start via LoadCredential so it
+  # never enters the Nix store.
+  systemd.services.prowlarr = {
+    serviceConfig.LoadCredential = [
+      "prowlarr_apikey:${config.sops.secrets.prowlarr_apikey.path}"
+    ];
+    preStart = lib.mkAfter ''
+      cfg=${config.nixarr.stateDir}/prowlarr/config.xml
+      key=$(${pkgs.coreutils}/bin/tr -d '\r\n' < "$CREDENTIALS_DIRECTORY/prowlarr_apikey")
+      [ -f "$cfg" ] || exit 0
+      if ${pkgs.gnugrep}/bin/grep -q '<ApiKey>' "$cfg"; then
+        ${pkgs.gnused}/bin/sed -i "s|<ApiKey>[^<]*</ApiKey>|<ApiKey>$key</ApiKey>|" "$cfg"
+      else
+        ${pkgs.gnused}/bin/sed -i "s|</Config>|<ApiKey>$key</ApiKey></Config>|" "$cfg"
+      fi
+    '';
+  };
 
   # Prowlarr grabs through the client it has inside the same namespace as the
   # tunnel: from the host network that is the bridge address, not 127.0.0.1.
@@ -96,7 +112,7 @@ in
     # where they are declared.
     discoverFrom = {
       url = "http://10.0.46.231:9696";
-      apiKey = keys.prowlarr or "";
+      apiKey = config.sops.placeholder.prowlarr_apikey;
     };
   };
 
@@ -108,12 +124,12 @@ in
     Sonarr = {
       type = "sonarr";
       baseUrl = "http://10.0.46.232:8989";
-      apiKey = keys.sonarr or "";
+      apiKey = config.sops.placeholder.sonarr_apikey;
     };
     Radarr = {
       type = "radarr";
       baseUrl = "http://10.0.46.232:7878";
-      apiKey = keys.radarr or "";
+      apiKey = config.sops.placeholder.radarr_apikey;
     };
   };
 
@@ -169,7 +185,7 @@ in
             fields = {
               prowlarrUrl = "http://10.0.46.231:9696";
               baseUrl = "http://10.0.46.232:8989";
-              apiKey = keys.sonarr or "";
+              apiKey.secret = config.sops.secrets.sonarr_apikey.path;
             };
           }
           {
@@ -178,7 +194,7 @@ in
             fields = {
               prowlarrUrl = "http://10.0.46.231:9696";
               baseUrl = "http://10.0.46.232:7878";
-              apiKey = keys.radarr or "";
+              apiKey.secret = config.sops.secrets.radarr_apikey.path;
             };
           }
         ];

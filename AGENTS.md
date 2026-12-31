@@ -26,9 +26,6 @@ All Nix builds and fleet deployments run on **`builder` (VMID 225,
 - Standard deploy commands (run on `builder`):
   - `colmena apply --on @active` — deploy all active containers
   - `colmena apply --on <host>` — deploy one host
-  - `colmena apply --flake path:. --on <host>` — required when untracked
-    `secrets/keys.nix` must be included in evaluation (git flakes ignore
-    untracked files)
 - For Proxmox container creation or resource changes, use `nix run` /
   `nix run .#infra-apply` (requires the sops age key).
 
@@ -80,7 +77,7 @@ SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt" \
 
 ## Secrets hygiene
 
-- Never commit plaintext secrets, `secrets/keys.nix`, or private age keys.
+- Never commit plaintext secrets or private age keys.
 - Per-host secrets belong in `hosts/<name>/secrets.yaml`, encrypted via sops.
 - Never print decrypted secret values in responses, logs, or commit messages.
 

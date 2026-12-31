@@ -24,17 +24,13 @@ with `409 Conflict`.
 | `idm_admin` | people and groups | `idm_admin_password` |
 
 Both passwords are written by the provisioner from the store at every
-activation, so changing them means changing the store and deploying. Reading
-one, from the Mac:
+activation, so changing them means updating the secret and deploying
+(`colmena apply --on kanidm` on `builder`). Reading one:
 
 ```bash
-SOPS_AGE_KEY_FILE=$HOME/.config/sops/age/keys.txt \
-  nix run nixpkgs#sops -- -d --extract '["admin_password"]' hosts/kanidm/secrets.yaml
+SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt" \
+  nix shell nixpkgs#sops -c sops -d --extract '["admin_password"]' hosts/kanidm/secrets.yaml
 ```
-
-`sops` is not installed on the workstation, and on macOS it looks for the age
-key under `~/Library/Application Support/sops/age/keys.txt`; the variable is
-what makes the command work without either.
 
 ## The command line
 

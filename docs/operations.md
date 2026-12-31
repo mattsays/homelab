@@ -41,12 +41,6 @@ curl -fsSL https://raw.githubusercontent.com/mattsays/homelab/main/scripts/insta
 Every entry point reconciles first. `deploy -- <svc>` still reconciles the whole
 fleet: containers and services are two layers.
 
-`secrets/keys.nix` is untracked, so a deployment evaluated through the git
-flake does not see it: `keys.<name>` falls back to empty, and the services that
-read those keys (Prowlarr discovery in qui, the *arr keys) fail at activation
-while the rest deploys fine. Use a path flake (`colmena apply --flake path:. --on <host>`)
-when those keys must be visible.
-
 A deploy with nothing to change prints *No changes* and never prompts — OpenTofu
 asks only when the plan is non-empty, which is exactly when you want to look.
 `HOMELAB_YES=1` skips the question for unattended runs.

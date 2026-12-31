@@ -30,14 +30,14 @@ sops.
 
 ## Installing or updating
 
-There is no Nix app for this, on purpose: a `tar` of a staging tree into `/`
-once rewrote the ownership of `/`, `/etc` and `/usr/local`, and sshd then
-refused every key until the modes were restored. Copy the files one by one.
+There is no Nix app for this — copy the files one by one instead of extracting
+a tarball into `/` (which can overwrite directory ownership under `/etc` and
+break SSH).
 
 ```bash
-cd ~/Documents/homelab
-pw=$(SOPS_AGE_KEY_FILE=$HOME/.config/sops/age/keys.txt \
-  nix run nixpkgs#sops -- -d --extract '["admin_password"]' secrets/nut.yaml)
+cd /root/homelab   # on builder (10.0.46.225), or your repo checkout
+pw=$(SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt" \
+  nix shell nixpkgs#sops -c sops -d --extract '["admin_password"]' secrets/nut.yaml)
 
 # the password replaces CHANGEME in these two files only
 python3 - "$pw" <<'EOF'

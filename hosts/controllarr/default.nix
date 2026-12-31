@@ -41,9 +41,6 @@ let
       });
     }
   ];
-
-  keys =
-    if builtins.pathExists ../../secrets/keys.nix then import ../../secrets/keys.nix else { };
 in
 {
   imports = [
@@ -193,10 +190,7 @@ in
     configuration = {
       sonarr.main = {
         base_url = "http://127.0.0.1:8989";
-        # Inline and not through _secret: the module substitutes secrets with jq,
-        # which turns the whole file into JSON, and recyclarr then finds no
-        # instances at all — without an error.
-        api_key = keys.sonarr;
+        api_key._secret = config.sops.secrets.sonarr_apikey.path;
         quality_definition.type = "series";
 
         quality_profiles = [
@@ -293,10 +287,7 @@ in
       };
       radarr.movies = {
         base_url = "http://127.0.0.1:7878";
-        # Inline and not through _secret: the module substitutes secrets with jq,
-        # which turns the whole file into JSON, and recyclarr then finds no
-        # instances at all — without an error.
-        api_key = keys.radarr;
+        api_key._secret = config.sops.secrets.radarr_apikey.path;
         quality_definition.type = "movie";
 
         quality_profiles = [

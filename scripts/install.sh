@@ -25,7 +25,7 @@ DISK_SIZE="${DISK_SIZE:-50}"
 STORAGE="${STORAGE:-local-lvm}"
 REPO_SLUG="${REPO_SLUG:-mattsays/homelab}"
 TEMPLATE_DIR="${TEMPLATE_DIR:-/var/lib/vz/template/cache}"
-TEMPLATE_NAME="${TEMPLATE_NAME:-nixos-image-lxc-proxmox-26.11.20261201.3fa8acb-harmonia-x86_64-linux.tar.xz}"
+TEMPLATE_NAME="${TEMPLATE_NAME:-nixos-image-lxc-proxmox-26.11.20261201.3fa8acb-x86_64-linux.tar.xz}"
 TEMPLATE_URL="${TEMPLATE_URL:-}"
 REPO_URL="${REPO_URL:-https://github.com/${REPO_SLUG}.git}"
 
@@ -108,9 +108,8 @@ cat <<EOF
 
 Next steps (secrets are never stored in this script):
   1. Copy your SSH deploy key (e.g. puccia.key) and ~/.ssh/config to root@${IP}:/root/.ssh/
-  2. Copy secrets/keys.nix to root@${IP}:/root/homelab/secrets/keys.nix (chmod 600)
-  3. (Optional) Copy your sops age key to root@${IP}:/root/.config/sops/age/keys.txt (chmod 600)
-  4. Apply builder and the rest of the fleet from builder:
+  2. (Optional) Copy your sops age key to root@${IP}:/root/.config/sops/age/keys.txt (chmod 600)
+  3. Apply builder and the rest of the fleet from builder:
        ssh root@${IP}
        cd /root/homelab
        nix run github:zhaofengli/colmena -- apply --on builder --impure

@@ -51,8 +51,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          echo "Published template asset: ${{ steps.build.outputs.name }}"
+          echo "topology.nix value: local:vztmpl/${{ steps.build.outputs.name }}"
           gh release create "${{ steps.build.outputs.tag }}" \
             "${{ steps.build.outputs.path }}" \
             --title "NixOS Base LXC Template (${{ steps.build.outputs.tag }})" \
-            --notes "Proxmox LXC base template built from \`modules/base.nix\` at \`${GITHUB_SHA}\` (\`${{ steps.build.outputs.name }}\`)." \
+            --notes "Proxmox LXC base template built from \`modules/base.nix\` at \`${GITHUB_SHA}\`.
+
+          Asset: \`${{ steps.build.outputs.name }}\`
+          \`topology.nix\` template: \`local:vztmpl/${{ steps.build.outputs.name }}\`" \
             --latest

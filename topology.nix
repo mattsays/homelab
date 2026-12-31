@@ -4,12 +4,12 @@
 # here: the VMID, the address, the resources, the public name. Adding a service
 # means adding one entry plus its host directory.
 {
-  # Bootstrap image: built once from nixosConfigurations.base and uploaded to
-  # /var/lib/vz/template/cache/ on the node.
   # The Proxmox node everything lives on.
   node = "puccia";
 
-  template = "local:vztmpl/nixos-image-lxc-proxmox-26.11.20261201.3fa8acb-harmonia-x86_64-linux.tar.xz";
+  # Bootstrap image: built by .github/workflows/build-base-image.yml from
+  # nixosConfigurations.base and stored in /var/lib/vz/template/cache/.
+  template = "local:vztmpl/nixos-image-lxc-proxmox-26.11.20261201.3fa8acb-x86_64-linux.tar.xz";
 
   hosts = {
     # Boot order: Proxmox starts lower numbers first and stops them last (same
