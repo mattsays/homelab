@@ -1,0 +1,49 @@
+name: Sync GitHub Wiki
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - docs/**
+      - scripts/sync-wiki.sh
+      - .github/workflows/sync-wiki.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-wiki
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Clone Wiki repository
+        run: |
+          set -euo pipefail
+          git clone "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.wiki.git" /tmp/wiki
+
+      - name: Sync docs into Wiki
+        run: |
+          set -euo pipefail
+          bash scripts/sync-wiki.sh /tmp/wiki
+
+      - name: Commit and push Wiki changes
+        run: |
+          set -euo pipefail
+          cd /tmp/wiki
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Wiki is already up to date."
+            exit 0
+          fi
+          git commit -m "docs: sync wiki from main (${GITHUB_SHA::7})"
+          git push origin HEAD

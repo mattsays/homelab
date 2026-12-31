@@ -86,9 +86,14 @@ SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt" \
 
 ## Documentation style
 
-Documentation (`README.md`, `docs/`, `AGENTS.md`, and code comments) must
-describe the **current state** of the repository and configuration. Do not
-record past decisions, replaced tools, or migration history.
+- Documentation (`README.md`, `docs/`, `AGENTS.md`, and code comments) must
+  describe the **current state** of the repository and configuration. Do not
+  record past decisions, replaced tools, or migration history.
+- The **GitHub Wiki** (synced automatically from `docs/` via
+  `scripts/sync-wiki.sh` and `.github/workflows/sync-wiki.yml`) is written for
+  **humans**, not agents: keep wiki pages and `docs/` prose concise, scannable,
+  and approachable — avoid jumping straight into heavy technical details or
+  long walls of text. Keep strict agent-only rules in `AGENTS.md`.
 
 ## Git workflow
 

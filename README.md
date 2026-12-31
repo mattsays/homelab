@@ -27,8 +27,8 @@ nix run .#infra-apply            # reconcile Proxmox containers only
 
 ## Docs
 
+Full documentation lives in the **[GitHub Wiki](https://github.com/mattsays/homelab/wiki)** (synced automatically from `docs/`).
+
 - [AGENTS.md](AGENTS.md) — conventions and workflows for AI agents
 - [operations.md](docs/operations.md) — deployments, base image, rollback, troubleshooting
 - [secrets.md](docs/secrets.md) — sops store and per-VMID keys
-- [network.md](docs/network.md) · [caddy.md](docs/caddy.md) · [identity.md](docs/identity.md) · [backup.md](docs/backup.md) · [ups.md](docs/ups.md)
-- Services: [media.md](docs/media.md) · [immich.md](docs/immich.md) · [romm.md](docs/romm.md) · [nextcloud.md](docs/nextcloud.md) · [t3code.md](docs/t3code.md) · [courses.md](docs/courses.md)
