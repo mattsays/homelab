@@ -50,8 +50,7 @@ switch detached on the node, as described in `docs/network.md`).
 3. Add `hosts/<name>/routes.nix` if exposed via Caddy / internal DNS.
 4. Add `hosts/<name>/secrets.yaml` and a matching rule in `.sops.yaml` if the
    host decrypts secrets.
-5. Update the fleet table in `README.md` (sorted by VMID) and add/update a doc
-   under `docs/` when the service needs operational notes.
+5. Add/update a doc under `docs/` when the service needs operational notes.
 
 ## Host keys follow the container's life
 
