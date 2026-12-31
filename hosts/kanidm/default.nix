@@ -49,14 +49,9 @@
       adminPasswordFile = config.sops.secrets."kanidm_admin_pass".path;
       idmAdminPasswordFile = config.sops.secrets."kanidm_idm_admin_pass".path;
 
-      # The people that were in lldap. Its groups are not carried over: the
-      # lldap_* ones are that server's internals and pocketid.admin will not
-      # outlive PocketID. Passwords cannot be imported either: everybody gets a
-      # credential reset from the admin UI and enrols a passkey there.
-      #
-      # The people themselves live in hosts/kanidm/persons.enc (sops): this is
-      # the merge of that JSON with the rest of the provisioning state. Their
-      # names and mail addresses are not something the store should hold.
+      # User accounts live in hosts/kanidm/persons.enc (sops): this JSON is
+      # merged into the provisioning state so names and email addresses stay
+      # out of the Nix store and git history.
       extraJsonFile = config.sops.secrets."kanidm_provision_extra".path;
 
       systems.oauth2.homebox = {

@@ -14,6 +14,9 @@
   # builder is the central deploy node for the fleet (Colmena runs here).
   environment.systemPackages = [
     pkgs.git
+    pkgs.nixd
+    pkgs.nodejs
+    pkgs.sops
     inputs.colmena.packages.${pkgs.stdenv.hostPlatform.system}.colmena
   ];
 
