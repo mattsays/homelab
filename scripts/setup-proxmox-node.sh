@@ -44,10 +44,10 @@ sops_decrypt() {
 setup_scrutiny() {
   echo "==> Installing scrutiny collector v${SCRUTINY_VERSION} on ${NODE_IP}..."
   local url="https://github.com/AnalogJ/scrutiny/releases/download/v${SCRUTINY_VERSION}/scrutiny-collector-metrics-linux-amd64"
-  local cron_line="0 0 * * * root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 run --api-endpoint \"${SCRUTINY_ENDPOINT}\" >/dev/null 2>&1"
+  local cron_line="0 0 * * * root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 run --config /opt/scrutiny/config/collector.yaml >/dev/null 2>&1"
 
   ssh_node "set -euo pipefail
-    mkdir -p /opt/scrutiny/bin
+    mkdir -p /opt/scrutiny/bin /opt/scrutiny/config
     current=\$(/opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 version 2>/dev/null || true)
     if echo \"\$current\" | grep -q 'linux\\.amd64-${SCRUTINY_VERSION}'; then
       echo 'scrutiny collector ${SCRUTINY_VERSION} already installed.'
@@ -56,6 +56,16 @@ setup_scrutiny() {
       chmod 0755 /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64.tmp
       mv /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64.tmp /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64
     fi
+    cat > /opt/scrutiny/config/collector.yaml <<'CFG'
+version: 1
+host:
+  id: \"\"
+devices:
+  - device: /dev/sdb
+    ignore: true
+api:
+  endpoint: \"${SCRUTINY_ENDPOINT}\"
+CFG
     cat > /etc/cron.d/scrutiny-collector <<'CRON'
 ${cron_line}
 CRON

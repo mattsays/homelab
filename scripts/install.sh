@@ -90,15 +90,25 @@ fi
 "
 
 echo "==> Setting up scrutiny collector v${SCRUTINY_VERSION} on Proxmox node..."
-mkdir -p /opt/scrutiny/bin
+mkdir -p /opt/scrutiny/bin /opt/scrutiny/config
 if ! /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 version 2>/dev/null | grep -q "linux\.amd64-${SCRUTINY_VERSION}"; then
   scrutiny_url="https://github.com/AnalogJ/scrutiny/releases/download/v${SCRUTINY_VERSION}/scrutiny-collector-metrics-linux-amd64"
   curl -fL --progress-bar -o /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64.tmp "$scrutiny_url"
   chmod 0755 /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64.tmp
   mv /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64.tmp /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64
 fi
+cat > /opt/scrutiny/config/collector.yaml <<EOF
+version: 1
+host:
+  id: ""
+devices:
+  - device: /dev/sdb
+    ignore: true
+api:
+  endpoint: "${SCRUTINY_ENDPOINT}"
+EOF
 cat > /etc/cron.d/scrutiny-collector <<EOF
-0 0 * * * root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 run --api-endpoint "${SCRUTINY_ENDPOINT}" >/dev/null 2>&1
+0 0 * * * root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 run --config /opt/scrutiny/config/collector.yaml >/dev/null 2>&1
 EOF
 chmod 0644 /etc/cron.d/scrutiny-collector
 if crontab -l 2>/dev/null | grep -q 'scrutiny-collector-metrics-linux-amd64'; then
