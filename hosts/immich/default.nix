@@ -135,9 +135,6 @@
       restic backup --host immich /mnt/cloud/library \
         --exclude /mnt/cloud/library/thumbs \
         --exclude /mnt/cloud/library/encoded-video
-
-      curl -fsS -m 10 -H "Title: Backups" -d "Backup done successfully on immich" \
-        https://ntfy.puccia.org/backups || true
     '';
   };
 
