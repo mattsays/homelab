@@ -30,37 +30,18 @@ sops.
 
 ## Installing or updating
 
-There is no Nix app for this — copy the files one by one instead of extracting
-a tarball into `/` (which can overwrite directory ownership under `/etc` and
-break SSH).
+Run from `/root/homelab` on `builder` (or any checkout with SSH and the sops
+age key):
 
 ```bash
-cd /root/homelab   # on builder (10.0.46.225), or your repo checkout
-pw=$(SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt" \
-  nix shell nixpkgs#sops -c sops -d --extract '["admin_password"]' secrets/nut.yaml)
-
-# the password replaces CHANGEME in these two files only
-python3 - "$pw" <<'EOF'
-import os, pathlib, sys
-password = sys.argv[1]
-for name in ("upsmon.conf", "upsd.users"):
-    path = pathlib.Path("nut") / name
-    out = pathlib.Path("/tmp") / name
-    out.write_text(path.read_text().replace("CHANGEME", password))
-EOF
-
-scp nut/{nut.conf,ups.conf,upsd.conf,upssched.conf,upssched-cmd} root@10.0.46.1:/etc/nut/
-scp /tmp/upsmon.conf /tmp/upsd.users root@10.0.46.1:/etc/nut/
-scp nut/proxmox-ups-shutdown.sh root@10.0.46.1:/usr/local/bin/
-
-ssh root@10.0.46.1 '
-  chown root:nut /etc/nut/upsd.users /etc/nut/upsmon.conf
-  chmod 0640 /etc/nut/upsd.users /etc/nut/upsmon.conf
-  chmod 0755 /usr/local/bin/proxmox-ups-shutdown.sh
-  systemctl restart nut-driver@apc.service nut-server.service nut-monitor.service
-'
-rm -f /tmp/upsmon.conf /tmp/upsd.users
+./scripts/setup-proxmox-node.sh nut
 ```
+
+The script decrypts `admin_password` from `secrets/nut.yaml`, substitutes
+`CHANGEME` into `upsd.users` and `upsmon.conf` in a temporary directory, copies
+the files one by one to `/etc/nut/` and `/usr/local/bin/`, fixes ownership and
+permissions, and enables/restarts the NUT services. Run it without arguments
+to configure both NUT and the `scrutiny` collector.
 
 ## Services and checks
 

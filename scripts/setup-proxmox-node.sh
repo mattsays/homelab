@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Configure the host-level services that run directly on the Proxmox VE node:
+#   - scrutiny collector (needs direct access to physical disks for SMART)
+#   - NUT/UPS stack (owns the USB UPS device and powers off guests + node)
+#
+# Run from the repository root (on builder or any host with SSH + sops access):
+#   ./scripts/setup-proxmox-node.sh [all|scrutiny|nut]
+#
+# Optional env vars:
+#   NODE_IP             Proxmox node IP/host (default: 10.0.46.1)
+#   SSH_KEY             SSH identity file (default: ~/.ssh/puccia.key if present)
+#   SCRUTINY_VERSION    Scrutiny collector release version (default: 0.10.0)
+#   SCRUTINY_ENDPOINT   Scrutiny web API URL (default: http://10.0.46.209:8080)
+#   SOPS_AGE_KEY_FILE   Age key for decrypting secrets/nut.yaml
+set -euo pipefail
+
+MODE="${1:-all}"
+NODE_IP="${NODE_IP:-10.0.46.1}"
+SCRUTINY_VERSION="${SCRUTINY_VERSION:-0.10.0}"
+SCRUTINY_ENDPOINT="${SCRUTINY_ENDPOINT:-http://10.0.46.209:8080}"
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new)
+if [ -n "${SSH_KEY:-}" ]; then
+  SSH_OPTS+=(-i "$SSH_KEY")
+elif [ -f "${HOME}/.ssh/puccia.key" ]; then
+  SSH_OPTS+=(-i "${HOME}/.ssh/puccia.key")
+fi
+
+ssh_node() { ssh "${SSH_OPTS[@]}" "root@${NODE_IP}" "$@"; }
+scp_node() { scp "${SSH_OPTS[@]}" "$@"; }
+
+sops_decrypt() {
+  local file="$1"
+  local extract="$2"
+  local key_file="${SOPS_AGE_KEY_FILE:-${HOME}/.config/sops/age/keys.txt}"
+  if command -v sops >/dev/null 2>&1; then
+    SOPS_AGE_KEY_FILE="$key_file" sops -d --extract "$extract" "$file"
+  else
+    SOPS_AGE_KEY_FILE="$key_file" nix shell nixpkgs#sops -c sops -d --extract "$extract" "$file"
+  fi
+}
+
+setup_scrutiny() {
+  echo "==> Installing scrutiny collector v${SCRUTINY_VERSION} on ${NODE_IP}..."
+  local url="https://github.com/AnalogJ/scrutiny/releases/download/v${SCRUTINY_VERSION}/scrutiny-collector-metrics-linux-amd64"
+  local cron_line="0 0 * * * root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 run --api-endpoint \"${SCRUTINY_ENDPOINT}\" >/dev/null 2>&1"
+
+  ssh_node "set -euo pipefail
+    mkdir -p /opt/scrutiny/bin
+    current=\$(/opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 version 2>/dev/null || true)
+    if echo \"\$current\" | grep -q 'linux\\.amd64-${SCRUTINY_VERSION}'; then
+      echo 'scrutiny collector ${SCRUTINY_VERSION} already installed.'
+    else
+      curl -fL --progress-bar -o /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64.tmp '${url}'
+      chmod 0755 /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64.tmp
+      mv /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64.tmp /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64
+    fi
+    cat > /etc/cron.d/scrutiny-collector <<'CRON'
+${cron_line}
+CRON
+    chmod 0644 /etc/cron.d/scrutiny-collector
+    # Remove legacy root crontab entry if present to avoid running twice.
+    if crontab -l 2>/dev/null | grep -q 'scrutiny-collector-metrics-linux-amd64'; then
+      crontab -l 2>/dev/null | grep -v 'scrutiny-collector-metrics-linux-amd64' | crontab - || true
+    fi
+  "
+  echo "==> scrutiny collector ready (cron: /etc/cron.d/scrutiny-collector)."
+}
+
+setup_nut() {
+  echo "==> Configuring NUT/UPS stack on ${NODE_IP}..."
+  local tmpdir
+  tmpdir="$(mktemp -d)"
+  trap 'rm -rf "$tmpdir"' EXIT
+  chmod 0700 "$tmpdir"
+
+  local pw
+  pw="$(sops_decrypt "${REPO_ROOT}/secrets/nut.yaml" '["admin_password"]')"
+  local pw_escaped
+  pw_escaped="$(printf '%s' "$pw" | sed -e 's/[\/&|]/\\&/g')"
+
+  sed "s|CHANGEME|${pw_escaped}|g" "${REPO_ROOT}/nut/upsd.users" > "${tmpdir}/upsd.users"
+  sed "s|CHANGEME|${pw_escaped}|g" "${REPO_ROOT}/nut/upsmon.conf" > "${tmpdir}/upsmon.conf"
+  chmod 0600 "${tmpdir}/upsd.users" "${tmpdir}/upsmon.conf"
+
+  scp_node \
+    "${REPO_ROOT}/nut/nut.conf" \
+    "${REPO_ROOT}/nut/ups.conf" \
+    "${REPO_ROOT}/nut/upsd.conf" \
+    "${REPO_ROOT}/nut/upssched.conf" \
+    "${REPO_ROOT}/nut/upssched-cmd" \
+    "${tmpdir}/upsd.users" \
+    "${tmpdir}/upsmon.conf" \
+    "root@${NODE_IP}:/etc/nut/"
+  scp_node "${REPO_ROOT}/nut/proxmox-ups-shutdown.sh" "root@${NODE_IP}:/usr/local/bin/proxmox-ups-shutdown.sh"
+
+  ssh_node "set -euo pipefail
+    chown root:nut /etc/nut/upsd.users /etc/nut/upsmon.conf
+    chmod 0640 /etc/nut/upsd.users /etc/nut/upsmon.conf
+    chmod 0755 /etc/nut/upssched-cmd /usr/local/bin/proxmox-ups-shutdown.sh
+    systemctl enable nut-driver@apc.service nut-server.service nut-monitor.service
+    systemctl restart nut-driver@apc.service nut-server.service nut-monitor.service
+  "
+  echo "==> NUT/UPS stack configured and running."
+}
+
+case "$MODE" in
+  all)
+    setup_scrutiny
+    setup_nut
+    ;;
+  scrutiny)
+    setup_scrutiny
+    ;;
+  nut)
+    setup_nut
+    ;;
+  *)
+    echo "usage: $0 [all|scrutiny|nut]" >&2
+    exit 1
+    ;;
+esac

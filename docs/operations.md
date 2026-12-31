@@ -129,23 +129,29 @@ The base image and the flake both live in git, so the other rollback is
 ## The scrutiny collector
 
 The hub is a container, the collector is not: SMART needs the disks, and an
-unprivileged container cannot see them. The Proxmox node runs it from cron,
-against `/opt/scrutiny/bin`:
+unprivileged container cannot see them. The Proxmox node runs it daily from
+`/etc/cron.d/scrutiny-collector` against `/opt/scrutiny/bin`:
 
 ```
-0 0 * * * /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 run \
-  --api-endpoint "http://10.0.46.209:8080"
+0 0 * * * root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 run \
+  --api-endpoint "http://10.0.46.209:8080" >/dev/null 2>&1
 ```
 
-The binary and the hub must be the same version. A mismatch does not fail
-loudly: the collector uploads devices and the hub answers "device has no
-scrutiny UUID; skipping registration", leaving the UI empty. After upgrading
-`services.scrutiny`, replace the binary on the node with the matching release.
+Install or update it with:
 
-This is the one piece of the fleet that is not in the repository.
+```bash
+./scripts/setup-proxmox-node.sh scrutiny
+```
+
+The binary and the hub must be the same version (default `0.10.0`, override
+with `SCRUTINY_VERSION`). A mismatch does not fail loudly: the collector
+uploads devices and the hub answers "device has no scrutiny UUID; skipping
+registration", leaving the UI empty.
 
 ## The UPS stack
 
 NUT belongs to the Proxmox node — the USB device and the shutdown command live
-there — so it is not part of the fleet. Its files, the update procedure and the
-event flow are in [ups.md](ups.md).
+there — so it is not part of the fleet. Install or update it with
+`./scripts/setup-proxmox-node.sh nut` (or run the script without arguments for
+both). Its files and event flow are in [ups.md](ups.md).
