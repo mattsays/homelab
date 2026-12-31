@@ -9,7 +9,7 @@
 
   # Bootstrap image: built by .github/workflows/build-base-image.yml from
   # nixosConfigurations.base and stored in /var/lib/vz/template/cache/.
-  template = "local:vztmpl/nixos-image-lxc-proxmox-26.11.20261201.3fa8acb-x86_64-linux.tar.xz";
+  template = "local:vztmpl/nixos-base-x86_64-linux.tar.xz";
 
   hosts = {
     # Boot order: Proxmox starts lower numbers first and stops them last (same
