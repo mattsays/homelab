@@ -27,7 +27,7 @@ Every service is one directory under `hosts/` plus one entry in `topology.nix`. 
 curl -fsSL https://raw.githubusercontent.com/mattsays/homelab/main/scripts/install.sh | bash
 ```
 
-Pass `TEMPLATE_URL=<url>` if the NixOS base tarball is not already cached in `/var/lib/vz/template/cache/`. The script prints the remaining manual steps for SSH keys and secrets.
+If the NixOS base tarball is not already cached in `/var/lib/vz/template/cache/`, the script downloads it automatically from the latest GitHub Release and prints the remaining manual steps for SSH keys and secrets.
 
 ### Day-to-day commands
 

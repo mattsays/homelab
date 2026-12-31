@@ -5,8 +5,9 @@
 #   curl -fsSL https://raw.githubusercontent.com/mattsays/homelab/main/scripts/install.sh | bash
 #
 # Optional overrides (env vars):
-#   TEMPLATE_URL   URL to download the NixOS base LXC tarball if not already cached
+#   TEMPLATE_URL   Override the GitHub Release URL for the NixOS base LXC tarball
 #   TEMPLATE_NAME  Filename inside /var/lib/vz/template/cache/
+#   REPO_SLUG      GitHub owner/repo (default: mattsays/homelab)
 #   REPO_URL       Git repository to clone into /root/homelab
 #   VMID, IP, CIDR, GATEWAY, BRIDGE, CORES, MEMORY, SWAP, DISK_SIZE, STORAGE
 set -euo pipefail
@@ -22,10 +23,11 @@ MEMORY="${MEMORY:-8192}"
 SWAP="${SWAP:-8192}"
 DISK_SIZE="${DISK_SIZE:-50}"
 STORAGE="${STORAGE:-local-lvm}"
+REPO_SLUG="${REPO_SLUG:-mattsays/homelab}"
 TEMPLATE_DIR="${TEMPLATE_DIR:-/var/lib/vz/template/cache}"
 TEMPLATE_NAME="${TEMPLATE_NAME:-nixos-image-lxc-proxmox-26.11.20261201.3fa8acb-harmonia-x86_64-linux.tar.xz}"
-TEMPLATE_URL="${TEMPLATE_URL:-}"
-REPO_URL="${REPO_URL:-https://github.com/mattsays/homelab.git}"
+TEMPLATE_URL="${TEMPLATE_URL:-https://github.com/${REPO_SLUG}/releases/latest/download/${TEMPLATE_NAME}}"
+REPO_URL="${REPO_URL:-https://github.com/${REPO_SLUG}.git}"
 
 if ! command -v pct >/dev/null 2>&1; then
   echo "error: this script must be run on a Proxmox VE node (pct not found)." >&2
@@ -34,16 +36,14 @@ fi
 
 TEMPLATE_PATH="${TEMPLATE_DIR}/${TEMPLATE_NAME}"
 if [ ! -f "$TEMPLATE_PATH" ]; then
-  if [ -n "$TEMPLATE_URL" ]; then
-    echo "==> Downloading NixOS base template..."
-    mkdir -p "$TEMPLATE_DIR"
-    curl -fL --progress-bar -o "${TEMPLATE_PATH}.tmp" "$TEMPLATE_URL"
-    mv "${TEMPLATE_PATH}.tmp" "$TEMPLATE_PATH"
-  else
-    echo "error: template not found at ${TEMPLATE_PATH}." >&2
-    echo "Provide TEMPLATE_URL=<release-url> or place the tarball in ${TEMPLATE_DIR}/ and re-run." >&2
+  echo "==> Downloading NixOS base template from ${TEMPLATE_URL}..."
+  mkdir -p "$TEMPLATE_DIR"
+  if ! curl -fL --progress-bar -o "${TEMPLATE_PATH}.tmp" "$TEMPLATE_URL"; then
+    rm -f "${TEMPLATE_PATH}.tmp"
+    echo "error: failed to download template from ${TEMPLATE_URL}." >&2
     exit 1
   fi
+  mv "${TEMPLATE_PATH}.tmp" "$TEMPLATE_PATH"
 fi
 
 if pct status "$VMID" >/dev/null 2>&1; then

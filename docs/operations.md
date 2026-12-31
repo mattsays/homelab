@@ -35,8 +35,7 @@ nix run .#infra-apply            # only the containers
 To bootstrap `builder` from scratch on a Proxmox node:
 
 ```bash
-TEMPLATE_URL=<url-to-base-tarball> \
-  curl -fsSL https://raw.githubusercontent.com/mattsays/homelab/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/mattsays/homelab/main/scripts/install.sh | bash
 ```
 
 Every entry point reconciles first. `deploy -- <svc>` still reconciles the whole
