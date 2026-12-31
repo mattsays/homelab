@@ -41,3 +41,6 @@ secrets/keys.nix
 
 # Go module cache from the local silo build
 .gomodcache/
+
+# Temporary decrypted files created by sops editor extensions (e.g. Zed)
+.decrypted~*
