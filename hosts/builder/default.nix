@@ -3,8 +3,20 @@
 # The Mac connects via ssh-ng://nix-builder@builder.puccia.org using
 # /etc/nix/builder_ed25519. base.nix already enables openssh, flakes,
 # auto-optimise-store and weekly GC.
-{ config, lib, pkgs, ... }:
 {
+  config,
+  lib,
+  pkgs,
+  inputs,
+  ...
+}:
+{
+  # builder is the central deploy node for the fleet (Colmena runs here).
+  environment.systemPackages = [
+    pkgs.git
+    inputs.colmena.packages.${pkgs.stdenv.hostPlatform.system}.colmena
+  ];
+
   users.groups.nix-builder = { };
   users.users.nix-builder = {
     isSystemUser = true;

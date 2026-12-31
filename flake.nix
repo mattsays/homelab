@@ -6,8 +6,8 @@
     # itself must not move under our feet. Bump this one line to move the fleet.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
-    deploy-rs = {
-      url = "github:serokell/deploy-rs";
+    colmena = {
+      url = "github:zhaofengli/colmena";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -40,7 +40,7 @@
     inputs@{
       self,
       nixpkgs,
-      deploy-rs,
+      colmena,
       terranix,
       sops-nix,
       nixarr,
@@ -50,24 +50,47 @@
       lib = nixpkgs.lib;
       topology = import ./topology.nix;
 
+      mkHostModules = name: [
+        sops-nix.nixosModules.sops
+        # Available everywhere, enabled per host: nixarr does nothing until
+        # nixarr.enable is set.
+        nixarr.nixosModules.default
+        ./modules/base.nix
+        ./hosts/${name}
+        # The logical name from topology.nix; Proxmox owns the real
+        # hostname, so the fleet needs its own label.
+        { services.beszel.agent.environment.SYSTEM_NAME = name; }
+      ];
+
       mkHost =
         name: _host:
         lib.nixosSystem {
           system = "x86_64-linux";
           # Lets a host reference a pinned input, e.g. inputs.nixpkgs-25-11.
           specialArgs = { inherit inputs; };
-          modules = [
-            sops-nix.nixosModules.sops
-            # Available everywhere, enabled per host: nixarr does nothing until
-            # nixarr.enable is set.
-            nixarr.nixosModules.default
-            ./modules/base.nix
-            ./hosts/${name}
-            # The logical name from topology.nix; Proxmox owns the real
-            # hostname, so the fleet needs its own label.
-            { services.beszel.agent.environment.SYSTEM_NAME = name; }
-          ];
+          modules = mkHostModules name;
         };
+
+      colmenaNodes = lib.mapAttrs (
+        name: host:
+        { ... }:
+        {
+          imports = mkHostModules name;
+          deployment = {
+            targetHost = host.ip;
+            targetUser = "root";
+            allowLocalDeployment = name == "builder";
+            sshOptions = [
+              "-o"
+              "StrictHostKeyChecking=accept-new"
+            ];
+            tags = [
+              (if host.startOnBoot or true then "active" else "manual")
+              host.lifecycle
+            ];
+          };
+        }
+      ) topology.hosts;
 
       # The workstation dev shell ships the tools used outside the fleet
       # (Ansible for ansible/, OpenTofu for tofu/).
@@ -96,14 +119,16 @@
         };
       };
 
-      deploy = import ./deploy.nix {
-        inherit
-          self
-          lib
-          deploy-rs
-          topology
-          ;
-      };
+      # Colmena hive, run from builder (10.0.46.225).
+      colmena = {
+        meta = {
+          nixpkgs = import nixpkgs { system = "x86_64-linux"; };
+          specialArgs = { inherit inputs; };
+        };
+      }
+      // colmenaNodes;
+
+      colmenaHive = colmena.lib.makeHive self.outputs.colmena;
 
       # `nix build .#infra` produces config.tf.json for the Proxmox resources.
       packages = forAllSystems (system: {
@@ -124,7 +149,7 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           json = self.packages.${system}.infra;
-          deployPkg = deploy-rs.packages.${system}.default;
+          deployPkg = colmena.packages.${system}.colmena;
 
           # Shared by every app: locate the repo, refresh the generated JSON and
           # obtain the token. The token comes from the environment, or from the
@@ -177,8 +202,8 @@
             text = "${preamble}";
           };
 
-          # Reconcile first, then hand the node(s) to deploy-rs. With no
-          # argument deploy-rs takes every node in the flake.
+          # Reconcile first, then hand the node(s) to colmena. With no
+          # argument colmena applies every active node in the hive.
           orchestrate =
             name:
             pkgs.writeShellApplication {
@@ -210,7 +235,7 @@
                 ip_of() { nix eval --raw "path:$root#topology.hosts.$1.ip"; }
 
                 # A container created by the apply above is still booting when
-                # deploy-rs connects. TCP open is not enough: sshd accepts
+                # colmena connects. TCP open is not enough: sshd accepts
                 # connections before the host keys exist.
                 wait_for_ssh() {
                   deadline=$((SECONDS + 180))
@@ -248,7 +273,11 @@
                   push_host_key "$host" "$ip"
                 done
 
-                exec ${deployPkg}/bin/deploy "$root#''${1:-}"
+                if [ -n "''${1:-}" ]; then
+                  exec ${deployPkg}/bin/colmena apply --on "$1"
+                else
+                  exec ${deployPkg}/bin/colmena apply --on @active
+                fi
               '';
             };
         in

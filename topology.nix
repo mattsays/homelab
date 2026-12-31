@@ -1,6 +1,6 @@
 # Single source of truth for the NixOS fleet.
 #
-# Everything that has to agree between Proxmox, Caddy, DNS and deploy-rs lives
+# Everything that has to agree between Proxmox, Caddy, DNS and Colmena lives
 # here: the VMID, the address, the resources, the public name. Adding a service
 # means adding one entry plus its host directory.
 {

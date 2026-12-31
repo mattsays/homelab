@@ -24,8 +24,17 @@ does not mention keys:
 On this workstation sops is not in `PATH`; run it with
 `SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt" nix shell nixpkgs#sops -c sops …`.
 
+## Builder is the deploy node
+
+All fleet deployments run from **`builder` (VMID 225, `10.0.46.225`)** using
+**Colmena**. `builder` holds the cloned repository (`/root/homelab`), the
+shared `/nix/store` build cache (served over the LAN by Harmonia on `:5000`),
+and `colmena` + `git`. Treat `builder` as essential for deploying or
+rebuilding the lab (existing containers keep running if it is stopped, since
+each keeps its own local `/nix/store`).
+
 ## Deploying singbox
 
-`singbox` carries the tunnel the workstation often uses, so restarting it cuts
-the SSH session running the deploy. Either deploy from the LAN or run the
-switch detached on the node, as described in `docs/network.md`.
+`singbox` carries the tunnel a remote workstation often uses, so restarting it
+cuts remote SSH sessions. Deploy from `builder` in the LAN (or run the switch
+detached on the node, as described in `docs/network.md`).

@@ -23,7 +23,7 @@ and a lost container is rebuilt from the repository.
 | Layer | Tool | Lives in |
 | --- | --- | --- |
 | Containers | terranix → OpenTofu (bpg/proxmox) | `infra/default.nix` |
-| Host configuration | NixOS, pushed by deploy-rs | `hosts/<svc>/`, `modules/base.nix` |
+| Host configuration | NixOS, pushed by Colmena from `builder` | `hosts/<svc>/`, `modules/base.nix` |
 | Secrets | sops + sops-nix, one key per VMID | `secrets/`, `hosts/<svc>/secrets.yaml` |
 | Reverse proxy | Caddy, TLS from ACME | `hosts/caddy/` |
 | Internal DNS | dnsmasq, records generated | `hosts/dns/` |
@@ -38,11 +38,12 @@ nix run .#infra-apply         # only the containers
 
 The first half generates `config.tf.json` from `topology.nix`, runs
 `tofu apply`, and waits until the containers answer on SSH. The second half
-builds each system on a remote builder, copies the closure, and activates it:
-if the new generation does not come up, deploy-rs restores the previous one.
+runs **Colmena** from `builder` (`10.0.46.225`) to build each system into its
+shared `/nix/store` (served over the LAN by Harmonia on `:5000`), copy the
+closure, and activate it in parallel.
 
 If nothing changed, nothing happens: a no-op plan prints *No changes* and
-deploy-rs activates the same closure, which is a no-op too.
+Colmena activates the same closure, which is a no-op too.
 
 It needs a Nix installation with flakes, the sops age key of this machine (see
 [secrets.md](docs/secrets.md)), and network access to the Proxmox node and to
@@ -79,7 +80,7 @@ the containers.
 | 240 | `romm` | `10.0.46.240` | ROM library, metadata and saves |
 | 223 | `t3code` | `10.0.46.223` | T3 Code server on its own 50 GB volume |
 | 224 | `courses` | `10.0.46.224` | static course hub (`courses.puccia.org`), published from `~/Documents/Courses` |
-| 225 | `builder` | `10.0.46.225` | remote `x86_64-linux` Nix builder for the Mac |
+| 225 | `builder` | `10.0.46.225` | central deploy node (Colmena, `git`) + `x86_64-linux` Nix builder & Harmonia cache |
 | 226 | `chinese` | `10.0.46.226` | Pinyin Studio (`chinese.puccia.org`), progress persisted in `progressi.json` |
 
 ## Adding a service
@@ -100,8 +101,7 @@ deploy app writes the host's key.
 
 ```
 topology.nix          the single source of truth for the fleet
-flake.nix             hosts, apps (deploy, infra-apply), devShell
-deploy.nix            deploy-rs nodes, derived from topology
+flake.nix             hosts, Colmena hive, apps (deploy, infra-apply), devShell
 infra/default.nix     terranix: one container per host
 modules/base.nix      what every host shares: ssh, firewall, GC, DNS, agent
 hosts/<name>/         default.nix, routes.nix, secrets.yaml

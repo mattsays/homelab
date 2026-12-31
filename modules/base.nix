@@ -14,7 +14,7 @@
 
   system.stateVersion = "26.05";
 
-  # deploy-rs needs root over SSH; there is no password on these containers.
+  # Colmena needs root over SSH; there is no password on these containers.
   services.openssh = {
     enable = true;
     settings = {
@@ -58,7 +58,7 @@
     connect-timeout = 3;
   };
 
-  # Every deploy adds a generation and deploy-rs does not clean up. In a 4-6 GB
+  # Every deploy adds a generation and Colmena does not clean up. In a 4-6 GB
   # container two closures are already most of the disk, so the GC is not
   # optional. Rollback still exists: pct snapshot + the previous generation
   # until it ages out.

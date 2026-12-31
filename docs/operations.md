@@ -7,7 +7,13 @@ How a change reaches a container, and what to do when it does not.
 | Artifact | Built | Used |
 | --- | --- | --- |
 | **Base image** (`nixosConfigurations.base`) | once, and again only when the base changes | `pct create` for every new container |
-| **Service closure** (`nixosConfigurations.<svc>`) | on every deploy, on the workstation | deploy-rs copies it to the container |
+| **Service closure** (`nixosConfigurations.<svc>`) | on every deploy, on **`builder`** (`10.0.46.225`) | Colmena copies it to the container (with Harmonia cache on `:5000`) |
+
+**`builder` (VMID 225, `10.0.46.225`) is the central deploy node.** It runs
+Colmena, holds the shared `/nix/store` cache (served over the LAN by Harmonia),
+and is required to deploy or rebuild the fleet. Running containers keep their
+own local `/nix/store`, so if `builder` is down the homelab continues running;
+only deployments wait until it is back.
 
 The base image is NixOS + sshd + the key, nothing else. It exists so a container
 is created in seconds; the service arrives with the first deploy.
@@ -15,9 +21,22 @@ is created in seconds; the service arrives with the first deploy.
 ## Commands
 
 ```bash
-nix run                          # reconcile Proxmox, then deploy everything
-nix run .#deploy -- immich      # same, but only that host
+# On builder (10.0.46.225): /root/homelab
+colmena apply --on @active       # deploy every active container in parallel
+colmena apply --on immich        # deploy one host
+colmena exec -- uptime           # run a command across the fleet
+
+# Reconcile Proxmox + deploy via flake apps (requires sops age key):
+nix run                          # reconcile Proxmox, then colmena apply --on @active
+nix run .#deploy -- immich       # same, but only that host
 nix run .#infra-apply            # only the containers
+```
+
+To bootstrap `builder` from scratch on a Proxmox node:
+
+```bash
+TEMPLATE_URL=<url-to-base-tarball> \
+  curl -fsSL https://raw.githubusercontent.com/mattsays/homelab/main/scripts/install.sh | bash
 ```
 
 Every entry point reconciles first. `deploy -- <svc>` still reconciles the whole
@@ -26,8 +45,8 @@ fleet: containers and services are two layers.
 `secrets/keys.nix` is untracked, so a deployment evaluated through the git
 flake does not see it: `keys.<name>` falls back to empty, and the services that
 read those keys (Prowlarr discovery in qui, the *arr keys) fail at activation
-while the rest deploys fine. Use a path flake (`deploy path:/path/to/repo#host`)
-when those keys must be visible; `nix run .#deploy` uses the git one.
+while the rest deploys fine. Use a path flake (`colmena apply --flake path:. --on <host>`)
+when those keys must be visible.
 
 A deploy with nothing to change prints *No changes* and never prompts — OpenTofu
 asks only when the plan is non-empty, which is exactly when you want to look.
@@ -104,10 +123,9 @@ systemctl restart nfs-idmapd           # the fix, ~0 impact with sec=sys
 
 ## Rolling back
 
-deploy-rs has magic rollback: if activation fails, or the confirmation never
-arrives, the previous generation is restored and the deploy exits non-zero.
-
-For anything with state, prefer a Proxmox snapshot before the change:
+Colmena switches to the new generation via `switch-to-configuration` (it does
+not have deploy-rs magic rollback). For anything with state, prefer a Proxmox
+snapshot before the change:
 
 ```bash
 pct snapshot <vmid> before-<what>
