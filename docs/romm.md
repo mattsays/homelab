@@ -59,7 +59,7 @@ systemd reads for the RomM units, encrypted for the Mac, the recovery key and
 | --- | --- |
 | `ROMM_AUTH_SECRET_KEY` | signs sessions and invite links |
 | `IGDB_CLIENT_ID`, `IGDB_CLIENT_SECRET` | IGDB metadata |
-| `SCREENSCRAPER_USER`, `SCREENSCRAPER_PASSWORD` | ScreenScraper |
+| `SCREENSCRAPER_USER`, `SCREENSCRAPER_PASSWORD`, `SCREENSCRAPER_DEV_ID`, `SCREENSCRAPER_DEV_PASSWORD` | ScreenScraper (user account + RomM developer credentials from `rommapp/romm:latest`) |
 | `STEAMGRIDDB_API_KEY` | SteamGridDB artwork |
 | `RETROACHIEVEMENTS_API_KEY` | RetroAchievements hashing and progression |
 | `OIDC_CLIENT_SECRET` | the Kanidm client's basic secret; the same value lives in `hosts/kanidm/secrets.yaml` as `romm_oidc_secret` |
