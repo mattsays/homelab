@@ -136,8 +136,8 @@
         --exclude /mnt/cloud/library/thumbs \
         --exclude /mnt/cloud/library/encoded-video
 
-      curl -fsS -m 10 -H "Title: Immich backup" -d "dump and snapshot done" \
-        https://ntfy.puccia.org/immich || true
+      curl -fsS -m 10 -H "Title: Backup ok: immich" -d "done" \
+        https://ntfy.puccia.org/backups || true
     '';
   };
 
