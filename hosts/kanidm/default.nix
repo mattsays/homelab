@@ -362,5 +362,40 @@
     mode = "0400";
   };
 
+  # --- offsite backup (Backblaze B2 + restic) ------------------------------
+  sops.secrets."b2_key_id".sopsFile = ./secrets.yaml;
+  sops.secrets."b2_app_key".sopsFile = ./secrets.yaml;
+  sops.secrets."restic_password".sopsFile = ./secrets.yaml;
+
+  sops.templates."kanidm-restic.env" = {
+    content = ''
+      AWS_ACCESS_KEY_ID=${config.sops.placeholder."b2_key_id"}
+      AWS_SECRET_ACCESS_KEY=${config.sops.placeholder."b2_app_key"}
+    '';
+    mode = "0400";
+  };
+
+  services.restic.backups.kanidm = {
+    initialize = true;
+    repository = "s3:s3.eu-central-003.backblazeb2.com/puccia-kanidm";
+    passwordFile = config.sops.secrets."restic_password".path;
+    environmentFile = config.sops.templates."kanidm-restic.env".path;
+    backupPrepareCommand = ''
+      install -d -m 0700 /var/backup/kanidm
+      ${pkgs.sqlite}/bin/sqlite3 /var/lib/kanidm/kanidm.db \
+        ".backup '/var/backup/kanidm/kanidm.db'"
+    '';
+    paths = [ "/var/backup/kanidm/kanidm.db" ];
+    pruneOpts = [
+      "--keep-daily 7"
+      "--keep-weekly 4"
+      "--keep-monthly 6"
+    ];
+    timerConfig = {
+      OnCalendar = "02:30";
+      Persistent = true;
+    };
+  };
+
   networking.firewall.allowedTCPPorts = [ 8443 ];
 }

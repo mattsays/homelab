@@ -7,6 +7,8 @@
 | `vaultwarden` | consistent SQLite copy, `attachments/`, `sends/`, `rsa_key.pem` | `puccia-vaultwarden` on Backblaze B2 | daily at 00:00, retention 7d / 4w / 6m |
 | `nextcloud` | the data volume and a `pg_dump` of the database | `puccia-nextcloud` on Backblaze B2 | daily, retention 7d / 4w / 6m |
 | `immich` | `pg_dump -Fc` and `/mnt/cloud/library` (excluding thumbs/encoded-video) | Backblaze B2 (`restic_repository` in `hosts/immich/secrets.yaml`) | daily at 03:00, weekly prune Sun 04:00 (8w / 12m) |
+| `kanidm` | consistent SQLite copy of `kanidm.db` | `puccia-kanidm` on Backblaze B2 | daily at 02:30, retention 7d / 4w / 6m |
+| `homebox` | consistent SQLite copy of `homebox.db`, `api-pepper-secret`, and item photos | `puccia-homebox` on Backblaze B2 | daily at 02:45, retention 7d / 4w / 6m |
 
 Containers are rebuilt declaratively with `nix run .#infra-apply` (Proxmox) and
 `colmena apply` on `builder` (`10.0.46.225`); the data above is not.

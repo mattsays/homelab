@@ -1,11 +1,11 @@
 # Home inventory, served on its hostnames with a Kanidm OIDC client.
 #
 # The database and the item photos live under /var/lib/homebox; the container is
-# persistent because losing them means losing the inventory itself. There is no
-# restic repository for it: the container is covered by the PBS backup like the
-# rest of the fleet.
+# persistent because losing them means losing the inventory itself. Offsite
+# backups go to Backblaze B2 with restic.
 {
   config,
+  pkgs,
   ...
 }:
 {
@@ -52,6 +52,50 @@
   sops.secrets."hbox_oidc_client_secret" = {
     sopsFile = ./secrets.yaml;
     key = "oidc_client_secret";
+  };
+
+  # --- offsite backup (Backblaze B2 + restic) ------------------------------
+  sops.secrets."b2_key_id".sopsFile = ./secrets.yaml;
+  sops.secrets."b2_app_key".sopsFile = ./secrets.yaml;
+  sops.secrets."restic_password".sopsFile = ./secrets.yaml;
+
+  sops.templates."homebox-restic.env" = {
+    content = ''
+      AWS_ACCESS_KEY_ID=${config.sops.placeholder."b2_key_id"}
+      AWS_SECRET_ACCESS_KEY=${config.sops.placeholder."b2_app_key"}
+    '';
+    mode = "0400";
+  };
+
+  services.restic.backups.homebox = {
+    initialize = true;
+    repository = "s3:s3.eu-central-003.backblazeb2.com/puccia-homebox";
+    passwordFile = config.sops.secrets."restic_password".path;
+    environmentFile = config.sops.templates."homebox-restic.env".path;
+    backupPrepareCommand = ''
+      install -d -m 0700 /var/backup/homebox
+      ${pkgs.sqlite}/bin/sqlite3 /var/lib/homebox/data/homebox.db \
+        ".backup '/var/backup/homebox/homebox.db'"
+    '';
+    paths = [
+      "/var/backup/homebox/homebox.db"
+      "/var/lib/homebox/api-pepper-secret"
+      "/var/lib/homebox/data"
+    ];
+    exclude = [
+      "/var/lib/homebox/data/homebox.db"
+      "/var/lib/homebox/data/homebox.db-wal"
+      "/var/lib/homebox/data/homebox.db-shm"
+    ];
+    pruneOpts = [
+      "--keep-daily 7"
+      "--keep-weekly 4"
+      "--keep-monthly 6"
+    ];
+    timerConfig = {
+      OnCalendar = "02:45";
+      Persistent = true;
+    };
   };
 
   networking.firewall.allowedTCPPorts = [ 3100 ];
