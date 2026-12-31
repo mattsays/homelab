@@ -17,6 +17,10 @@
 
   # Build on the workstation (which has the x86_64 builder), copy the closure.
   remoteBuild = false;
+  # Keep --substitute-on-destination enabled so targets pull closures directly
+  # from Harmonia on the builder (10.0.46.225:5000) over the LAN instead of
+  # receiving them back from a remote workstation.
+  fastConnection = false;
 
   nodes = lib.mapAttrs (name: host: {
     hostname = host.ip;

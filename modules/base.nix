@@ -47,6 +47,15 @@
     ];
     # The containers are disposable: keep the store small.
     auto-optimise-store = true;
+    # Pull x86_64-linux closures straight from the builder over the Proxmox LAN
+    # instead of round-tripping them through the workstation.
+    substituters = lib.mkIf (!config.services.harmonia.cache.enable) [
+      "http://10.0.46.225:5000?priority=30"
+    ];
+    trusted-public-keys = [
+      "cache.puccia.org-1:Xp5kH77CwQdhmvPfNrw1qE9jGuyPg6HmF4u4G6/A+eI="
+    ];
+    connect-timeout = 3;
   };
 
   # Every deploy adds a generation and deploy-rs does not clean up. In a 4-6 GB

@@ -3,7 +3,7 @@
 # The Mac connects via ssh-ng://nix-builder@builder.puccia.org using
 # /etc/nix/builder_ed25519. base.nix already enables openssh, flakes,
 # auto-optimise-store and weekly GC.
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 {
   users.groups.nix-builder = { };
   users.users.nix-builder = {
@@ -32,4 +32,21 @@
     min-free = 5 * 1024 * 1024 * 1024;
     max-free = 15 * 1024 * 1024 * 1024;
   };
+
+  # Serve /nix/store over the Proxmox LAN so containers pull closures directly
+  # from the builder (modules/base.nix points at http://10.0.46.225:5000).
+  sops.secrets."harmonia_sign_key".sopsFile = ./secrets.yaml;
+
+  services.harmonia.cache = {
+    enable = true;
+    signKeyPaths = [ config.sops.secrets."harmonia_sign_key".path ];
+    settings = {
+      bind = "0.0.0.0:5000";
+      priority = 30;
+    };
+  };
+
+  networking.firewall.extraCommands = ''
+    iptables -A nixos-fw -s 10.0.46.0/24 -p tcp --dport 5000 -j nixos-fw-accept
+  '';
 }
