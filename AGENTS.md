@@ -44,3 +44,9 @@ detached on the node, as described in `docs/network.md`).
 Documentation (`README.md`, `docs/`, `AGENTS.md`, and code comments) must
 describe the **current state** of the repository and configuration. Do not
 record past decisions, replaced tools, or migration history.
+
+## Commit and push stable configurations
+
+As soon as a configuration reaches a stable, verified state, commit and push
+all changes to `origin/main` (and pull on `builder`). Do not leave changes
+staged or uncommitted.
