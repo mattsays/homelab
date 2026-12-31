@@ -510,6 +510,22 @@
       startupOrder = 8;
     };
 
+    # --- Pinyin Studio ----------------------------------------------------
+    #
+    # Portable Pinyin Studio app (Chinese exam prep) with server-side progress
+    # persisted to /srv/chinese/progressi.json.
+    chinese = {
+      vmid = 226;
+      ip = "10.0.46.226";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "chinese.puccia.org";
+      # Holds /srv/chinese/progressi.json and uploaded app bundle.
+      lifecycle = "persistent";
+      startupOrder = 8;
+    };
+
     # --- Remote Linux builder ---------------------------------------------
     #
     # x86_64-linux builder for the Mac (nix-darwin distributedBuilds) and heavy
