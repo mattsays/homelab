@@ -14,6 +14,8 @@
 { config, lib, ... }:
 let
   cert = "ddns.puccia.org";
+  topology = import (../.. + "/topology.nix");
+  guestUser = "guest-silo";
 in
 {
   services.sing-box = {
@@ -37,6 +39,13 @@ in
               name = "mattia";
               uuid = {
                 _secret = config.sops.secrets."vless_uuid".path;
+              };
+              flow = "xtls-rprx-vision";
+            }
+            {
+              name = guestUser;
+              uuid = {
+                _secret = config.sops.secrets."guest_silo_vless_uuid".path;
               };
               flow = "xtls-rprx-vision";
             }
@@ -77,6 +86,12 @@ in
                 _secret = config.sops.secrets."hysteria2_password".path;
               };
             }
+            {
+              name = guestUser;
+              password = {
+                _secret = config.sops.secrets."guest_silo_hy2_password".path;
+              };
+            }
           ];
 
           # Salamander wraps the QUIC packets in random-looking bytes, so a
@@ -103,7 +118,38 @@ in
       # names resolve: base.nix points systemd-resolved at dnsmasq, and the
       # answer is the internal address.
       outbounds = [ { type = "direct"; tag = "direct"; } ];
-      route.final = "direct";
+      route = {
+        rules = [
+          # Restrict guest-silo strictly to Silo (playarr).
+          #
+          # player.puccia.org resolves via dnsmasq to Caddy (10.0.46.201), so
+          # match by domain — do NOT allow 10.0.46.201/32 as an IP or the
+          # guest could reach every other vhost behind Caddy.
+          {
+            action = "sniff";
+          }
+          {
+            auth_user = [ guestUser ];
+            domain = [ topology.hosts.playarr.domain ];
+            port = [
+              80
+              443
+            ];
+            outbound = "direct";
+          }
+          {
+            auth_user = [ guestUser ];
+            ip_cidr = [ "${topology.hosts.playarr.ip}/32" ];
+            port = [ 8080 ];
+            outbound = "direct";
+          }
+          {
+            auth_user = [ guestUser ];
+            action = "reject";
+          }
+        ];
+        final = "direct";
+      };
     };
   };
 
@@ -179,6 +225,16 @@ in
   sops.secrets."reality_private_key" = {
     sopsFile = ./secrets.yaml;
     key = "reality_private_key";
+  };
+
+  sops.secrets."guest_silo_vless_uuid" = {
+    sopsFile = ./secrets.yaml;
+    key = "guest_silo_vless_uuid";
+  };
+
+  sops.secrets."guest_silo_hy2_password" = {
+    sopsFile = ./secrets.yaml;
+    key = "guest_silo_hy2_password";
   };
 
   sops.templates."acme.env" = {
