@@ -142,7 +142,7 @@
 
   systemd.timers.immich-backup = {
     wantedBy = [ "timers.target" ];
-    timerConfig.onCalendar = "*-*-* 03:00:00";
+    timerConfig.OnCalendar = "*-*-* 03:00:00";
   };
 
   # Pruning is its own weekly job: it touches the whole repository, and there
@@ -165,6 +165,6 @@
 
   systemd.timers.immich-prune = {
     wantedBy = [ "timers.target" ];
-    timerConfig.onCalendar = "Sun *-*-* 04:00:00";
+    timerConfig.OnCalendar = "Sun *-*-* 04:00:00";
   };
 }
