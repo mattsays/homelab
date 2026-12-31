@@ -320,6 +320,50 @@
     ];
   };
 
+  # --- offsite backup (Backblaze B2 + restic) ------------------------------
+  # Backs up the PostgreSQL dump, user saves/states (assets), and scraped
+  # covers/metadata (resources). The 100 GB ROM library is intentionally excluded.
+  sops.secrets."b2_key_id".sopsFile = ./secrets.yaml;
+  sops.secrets."b2_app_key".sopsFile = ./secrets.yaml;
+  sops.secrets."restic_password".sopsFile = ./secrets.yaml;
+
+  sops.templates."romm-restic.env" = {
+    content = ''
+      AWS_ACCESS_KEY_ID=${config.sops.placeholder."b2_key_id"}
+      AWS_SECRET_ACCESS_KEY=${config.sops.placeholder."b2_app_key"}
+    '';
+    mode = "0400";
+  };
+
+  services.restic.backups.romm = {
+    initialize = true;
+    repository = "s3:s3.eu-central-003.backblazeb2.com/puccia-romm";
+    passwordFile = config.sops.secrets."restic_password".path;
+    environmentFile = config.sops.templates."romm-restic.env".path;
+    backupPrepareCommand = ''
+      install -d -m 0700 /var/backup/romm
+      ${pkgs.util-linux}/bin/runuser -u postgres -- \
+        ${pkgs.postgresql}/bin/pg_dump -Fc --no-owner romm \
+        > /var/backup/romm/romm.dump
+    '';
+    paths = [
+      "/var/backup/romm/romm.dump"
+      "/var/lib/romm/assets"
+      "/var/lib/romm/resources"
+    ];
+    pruneOpts = [
+      "--keep-daily 7"
+      "--keep-weekly 4"
+      "--keep-monthly 6"
+    ];
+    timerConfig = {
+      OnCalendar = "03:30";
+      Persistent = true;
+    };
+  };
+
+  systemd.services.restic-backups-romm.onFailure = [ "backup-notify-failure@%n.service" ];
+
   # 80: RomM nginx (for Caddy only); 6868: ROMarr (for Caddy only).
   networking.firewall.allowedTCPPorts = [
     80

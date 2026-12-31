@@ -98,5 +98,9 @@
     };
   };
 
+  systemd.services.restic-backups-homebox.onFailure = [
+    "backup-notify-failure@%n.service"
+  ];
+
   networking.firewall.allowedTCPPorts = [ 3100 ];
 }

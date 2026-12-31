@@ -104,6 +104,7 @@
 
   systemd.services.immich-backup = {
     description = "Immich: database dump and Backblaze backup";
+    onFailure = [ "backup-notify-failure@%n.service" ];
     after = [
       "network-online.target"
       "postgresql.service"
@@ -149,6 +150,7 @@
   # is no reason to pay for that every night.
   systemd.services.immich-prune = {
     description = "Immich: forget expired Backblaze snapshots and prune";
+    onFailure = [ "backup-notify-failure@%n.service" ];
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
     path = [ pkgs.restic ];

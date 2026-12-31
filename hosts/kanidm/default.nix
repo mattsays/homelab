@@ -397,5 +397,9 @@
     };
   };
 
+  systemd.services.restic-backups-kanidm.onFailure = [
+    "backup-notify-failure@%n.service"
+  ];
+
   networking.firewall.allowedTCPPorts = [ 8443 ];
 }

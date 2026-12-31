@@ -111,6 +111,24 @@
   # decrypt its own secrets at activation.
   sops.age.keyFile = "/var/lib/sops-nix/age.key";
 
+  systemd.services."backup-notify-failure@" = {
+    description = "Send ntfy alert when backup unit %i fails";
+    path = [ pkgs.curl ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.writeShellScript "backup-notify-failure" ''
+        unit="$1"
+        host="${config.services.beszel.agent.environment.SYSTEM_NAME or "homelab"}"
+        curl -fsS -m 10 \
+          -H "Title: Backup failed on $host" \
+          -H "Priority: high" \
+          -H "Tags: warning" \
+          -d "Systemd unit $unit failed on $host" \
+          https://ntfy.puccia.org/backups || true
+      ''} %i";
+    };
+  };
+
   environment.systemPackages = with pkgs; [
     curl
     htop

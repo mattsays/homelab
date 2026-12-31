@@ -155,6 +155,10 @@ in
     ];
   };
 
+  systemd.services.restic-backups-vaultwarden.onFailure = [
+    "backup-notify-failure@%n.service"
+  ];
+
   environment.systemPackages = [ restore pkgs.restic pkgs.sqlite ];
 
   # Restoring is a one-off action, so it is a unit: `systemctl start

@@ -248,6 +248,10 @@ in
     ];
   };
 
+  systemd.services.restic-backups-nextcloud.onFailure = [
+    "backup-notify-failure@%n.service"
+  ];
+
   # nginx, for Caddy only.
   networking.firewall.allowedTCPPorts = [ 80 ];
 }
