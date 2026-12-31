@@ -136,7 +136,7 @@
         --exclude /mnt/cloud/library/thumbs \
         --exclude /mnt/cloud/library/encoded-video
 
-      curl -fsS -m 10 -H "Title: Backup ok: immich" -d "done" \
+      curl -fsS -m 10 -H "Title: Backups" -d "Backup done successfully on immich" \
         https://ntfy.puccia.org/backups || true
     '';
   };

@@ -120,9 +120,9 @@
         unit="$1"
         host="${config.services.beszel.agent.environment.SYSTEM_NAME or "homelab"}"
         curl -fsS -m 10 \
-          -H "Title: Backup failed: $host" \
+          -H "Title: Backups" \
           -H "Priority: high" \
-          -d "$unit" \
+          -d "Backup failed on $host" \
           https://ntfy.puccia.org/backups || true
       ''} %i";
     };
