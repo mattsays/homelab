@@ -26,7 +26,7 @@ STORAGE="${STORAGE:-local-lvm}"
 REPO_SLUG="${REPO_SLUG:-mattsays/homelab}"
 TEMPLATE_DIR="${TEMPLATE_DIR:-/var/lib/vz/template/cache}"
 TEMPLATE_NAME="${TEMPLATE_NAME:-nixos-image-lxc-proxmox-26.11.20261201.3fa8acb-harmonia-x86_64-linux.tar.xz}"
-TEMPLATE_URL="${TEMPLATE_URL:-https://github.com/${REPO_SLUG}/releases/latest/download/${TEMPLATE_NAME}}"
+TEMPLATE_URL="${TEMPLATE_URL:-}"
 REPO_URL="${REPO_URL:-https://github.com/${REPO_SLUG}.git}"
 
 if ! command -v pct >/dev/null 2>&1; then
@@ -35,6 +35,21 @@ if ! command -v pct >/dev/null 2>&1; then
 fi
 
 TEMPLATE_PATH="${TEMPLATE_DIR}/${TEMPLATE_NAME}"
+if [ ! -f "$TEMPLATE_PATH" ]; then
+  if [ -z "$TEMPLATE_URL" ]; then
+    echo "==> Resolving latest NixOS base template from GitHub Releases..."
+    api_url="https://api.github.com/repos/${REPO_SLUG}/releases/latest"
+    latest_url="$(curl -fsSL "$api_url" 2>/dev/null | grep -oE '"browser_download_url": *"[^"]+\.tar\.xz"' | head -n 1 | cut -d'"' -f4 || true)"
+    if [ -n "$latest_url" ]; then
+      TEMPLATE_URL="$latest_url"
+      TEMPLATE_NAME="$(basename "$TEMPLATE_URL")"
+      TEMPLATE_PATH="${TEMPLATE_DIR}/${TEMPLATE_NAME}"
+    else
+      TEMPLATE_URL="https://github.com/${REPO_SLUG}/releases/latest/download/${TEMPLATE_NAME}"
+    fi
+  fi
+fi
+
 if [ ! -f "$TEMPLATE_PATH" ]; then
   echo "==> Downloading NixOS base template from ${TEMPLATE_URL}..."
   mkdir -p "$TEMPLATE_DIR"

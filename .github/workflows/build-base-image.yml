@@ -1,0 +1,58 @@
+name: Build Base LXC Image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - modules/base.nix
+      - secrets/beszel-token.yaml
+      - .github/workflows/build-base-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-base-image
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Enable Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Build base LXC tarball
+        id: build
+        run: |
+          set -euo pipefail
+          out=$(nix build --print-out-paths --no-link .#nixosConfigurations.base.config.system.build.tarball)
+          tarball=$(find "$out/tarball" -maxdepth 1 -name '*.tar.xz' | head -n 1)
+          if [ -z "$tarball" ]; then
+            echo "error: no .tar.xz tarball found in $out/tarball" >&2
+            exit 1
+          fi
+          name=$(basename "$tarball")
+          tag="base-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          echo "path=$tarball" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "${{ steps.build.outputs.tag }}" \
+            "${{ steps.build.outputs.path }}" \
+            --title "NixOS Base LXC Template (${{ steps.build.outputs.tag }})" \
+            --notes "Proxmox LXC base template built from \`modules/base.nix\` at \`${GITHUB_SHA}\` (\`${{ steps.build.outputs.name }}\`)." \
+            --latest
