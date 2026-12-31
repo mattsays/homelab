@@ -28,6 +28,8 @@ TEMPLATE_DIR="${TEMPLATE_DIR:-/var/lib/vz/template/cache}"
 TEMPLATE_NAME="${TEMPLATE_NAME:-nixos-base-x86_64-linux.tar.xz}"
 TEMPLATE_URL="${TEMPLATE_URL:-https://github.com/${REPO_SLUG}/releases/latest/download/${TEMPLATE_NAME}}"
 REPO_URL="${REPO_URL:-https://github.com/${REPO_SLUG}.git}"
+SCRUTINY_VERSION="${SCRUTINY_VERSION:-0.10.0}"
+SCRUTINY_ENDPOINT="${SCRUTINY_ENDPOINT:-http://10.0.46.209:8080}"
 
 if ! command -v pct >/dev/null 2>&1; then
   echo "error: this script must be run on a Proxmox VE node (pct not found)." >&2
@@ -87,17 +89,38 @@ else
 fi
 "
 
+echo "==> Setting up scrutiny collector v${SCRUTINY_VERSION} on Proxmox node..."
+mkdir -p /opt/scrutiny/bin
+if ! /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 version 2>/dev/null | grep -q "linux\.amd64-${SCRUTINY_VERSION}"; then
+  scrutiny_url="https://github.com/AnalogJ/scrutiny/releases/download/v${SCRUTINY_VERSION}/scrutiny-collector-metrics-linux-amd64"
+  curl -fL --progress-bar -o /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64.tmp "$scrutiny_url"
+  chmod 0755 /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64.tmp
+  mv /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64.tmp /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64
+fi
+cat > /etc/cron.d/scrutiny-collector <<EOF
+0 0 * * * root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 run --api-endpoint "${SCRUTINY_ENDPOINT}" >/dev/null 2>&1
+EOF
+chmod 0644 /etc/cron.d/scrutiny-collector
+if crontab -l 2>/dev/null | grep -q 'scrutiny-collector-metrics-linux-amd64'; then
+  crontab -l 2>/dev/null | grep -v 'scrutiny-collector-metrics-linux-amd64' | crontab - || true
+fi
+
 cat <<EOF
 
 ==> Done! Container ${VMID} (${HOSTNAME}) is ready at ${IP}.
+    The scrutiny collector (v${SCRUTINY_VERSION}) is installed on this node.
 
 Next steps (secrets are never stored in this script):
   1. Copy your SSH deploy key (e.g. puccia.key) and ~/.ssh/config to root@${IP}:/root/.ssh/
-  2. (Optional) Copy your sops age key to root@${IP}:/root/.config/sops/age/keys.txt (chmod 600)
-  3. Apply builder and the rest of the fleet from builder:
+  2. Copy your sops age key to root@${IP}:/root/.config/sops/age/keys.txt (chmod 600)
+  3. Apply builder, configure NUT/UPS, and deploy the fleet from builder:
        ssh root@${IP}
        cd /root/homelab
        nix run github:zhaofengli/colmena -- apply --on builder --impure
+       ./scripts/setup-proxmox-node.sh nut
        colmena apply --on @active
+
+Note: OpenTofu (nix run .#infra-apply) uses proxmox_password from secrets/homelab.yaml
+      (no Proxmox API token needed — device passthrough for tailscale requires root@pam).
 
 EOF
