@@ -2,7 +2,7 @@
 # Configure the host-level services that run directly on the Proxmox VE node:
 #   - scrutiny collector (needs direct access to physical disks for SMART)
 #   - NUT/UPS stack (owns the USB UPS device and powers off guests + node)
-#   - Proxmox VE ACME TLS certificate (Cloudflare DNS-01 for pve/host.puccia.org)
+#   - Proxmox VE ACME TLS certificate (Cloudflare DNS-01 for pve.puccia.org)
 #
 # Run from the repository root (on builder or any host with SSH + sops access):
 #   ./scripts/setup-proxmox-node.sh [all|scrutiny|nut|acme]
@@ -165,11 +165,10 @@ setup_acme() {
       rm -f \"\$tmp\"
       pvenode config set \
         --acme account=default \
-        --acmedomain0 pve.puccia.org,plugin=cloudflare \
-        --acmedomain1 host.puccia.org,plugin=cloudflare
+        --acmedomain0 pve.puccia.org,plugin=cloudflare
       pvenode acme cert order
     "
-  echo "==> Proxmox VE ACME TLS ready (pve.puccia.org, host.puccia.org)."
+  echo "==> Proxmox VE ACME TLS ready (pve.puccia.org)."
 }
 
 case "$MODE" in

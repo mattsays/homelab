@@ -165,12 +165,14 @@ lib.recursiveUpdate
     };
 
     provider.proxmox = {
-      # Proxmox VE carries a Let's Encrypt cert for host.puccia.org (ACME DNS-01).
-      endpoint = "https://host.puccia.org:8006/";
+      # Direct IP avoids a bootstrap dependency on the dns container; Let's
+      # Encrypt cannot issue for private IPs, while Caddy verifies TLS via SNI.
+      endpoint = "https://10.0.46.1:8006/";
       # Password, not an API token: Proxmox refuses device passthrough to any
       # token, including a root@pam one ("only allowed for root@pam").
       username = "root@pam";
       password = "\${var.proxmox_password}";
+      insecure = true;
     };
 
     # Passed as TF_VAR_proxmox_password from secrets/homelab.yaml at plan/apply

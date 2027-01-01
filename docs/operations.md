@@ -161,9 +161,9 @@ all node-level tasks). Its files and event flow are in [ups.md](ups.md).
 
 ## Proxmox VE TLS (ACME)
 
-The Proxmox web UI and API (`10.0.46.1:8006`) hold a Let's Encrypt certificate
-for `pve.puccia.org` (proxied by Caddy) and `host.puccia.org` (used directly by
-OpenTofu), issued via Cloudflare DNS-01 using the `cloudflare_acme` token from
+The Proxmox web UI (`10.0.46.1:8006`) holds a Let's Encrypt certificate for
+`pve.puccia.org` (verified by Caddy via SNI without `tls_insecure_skip_verify`),
+issued via Cloudflare DNS-01 using the `cloudflare_acme` token from
 `hosts/caddy/secrets.yaml`. Proxmox renews it automatically; reapply on a fresh
 node with:
 
