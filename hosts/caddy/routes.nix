@@ -7,12 +7,13 @@
 #   vhostOptions -> before it (redir, encode, ...)
 {
 
-  # Infrastructure
+  # Infrastructure: Proxmox VE holds its own Let's Encrypt cert for
+  # pve.puccia.org and host.puccia.org (ACME DNS-01 via Cloudflare).
   "pve.puccia.org" = {
-    upstream = "10.0.46.1:8006";
+    upstream = "https://10.0.46.1:8006";
     proxyOptions = ''
       transport http {
-        tls_insecure_skip_verify
+        tls_server_name pve.puccia.org
       }
     '';
   };

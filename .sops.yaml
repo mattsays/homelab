@@ -43,12 +43,13 @@ keys:
   - &host224 age17j4ntfa4qh467nag2gkupw0u7egl88xf49v349dq6xl74mcxzdgqxxdkpg
   - &host225 age15vmmtewesmup474dgekr03jnk5lezf0an2yqxhv9lnkxs0zw44ksa7nvtu
   - &host226 age14g6fxtsndy46re49mm6axnhqccx4uhv0qzfvth59kwy8aggcgs5qgqctfp
+  - &host227 age1q2qjazyv2fu58tmhvfz42kfugd0yd8v2mfkecaplkau3ll280c2qjuqqrq
 
 creation_rules:
   # One token for every agent: readable by every container, plus the deployer.
   - path_regex: secrets/beszel-token\.yaml$
     key_groups:
-      - age: [*mac, *recovery, *host201, *host202, *host203, *host204, *host205, *host206, *host208, *host209, *host210, *host212, *host213, *host214, *host215, *host216, *host217, *host218, *host219, *host220, *host221, *host222, *host223, *host224, *host225, *host226, *host230, *host231, *host232, *host233, *host240]
+      - age: [*mac, *recovery, *host201, *host202, *host203, *host204, *host205, *host206, *host208, *host209, *host210, *host212, *host213, *host214, *host215, *host216, *host217, *host218, *host219, *host220, *host221, *host222, *host223, *host224, *host225, *host226, *host227, *host230, *host231, *host232, *host233, *host240]
 
   # bootstrap material and anything only the deployer needs
   - path_regex: secrets/.*\.yaml$
@@ -110,6 +111,9 @@ creation_rules:
   - path_regex: hosts/builder/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host225]
+  - path_regex: hosts/wallos/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host227]
 
   # whole-file JSON secrets, encrypted with sops in binary mode: the file is a
   # single value, so nothing of its structure survives in git

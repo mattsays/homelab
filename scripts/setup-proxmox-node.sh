@@ -2,16 +2,19 @@
 # Configure the host-level services that run directly on the Proxmox VE node:
 #   - scrutiny collector (needs direct access to physical disks for SMART)
 #   - NUT/UPS stack (owns the USB UPS device and powers off guests + node)
+#   - Proxmox VE ACME TLS certificate (Cloudflare DNS-01 for pve/host.puccia.org)
 #
 # Run from the repository root (on builder or any host with SSH + sops access):
-#   ./scripts/setup-proxmox-node.sh [all|scrutiny|nut]
+#   ./scripts/setup-proxmox-node.sh [all|scrutiny|nut|acme]
 #
 # Optional env vars:
 #   NODE_IP             Proxmox node IP/host (default: 10.0.46.1)
 #   SSH_KEY             SSH identity file (default: ~/.ssh/puccia.key if present)
 #   SCRUTINY_VERSION    Scrutiny collector release version (default: 0.10.0)
 #   SCRUTINY_ENDPOINT   Scrutiny web API URL (default: http://10.0.46.209:8080)
-#   SOPS_AGE_KEY_FILE   Age key for decrypting secrets/nut.yaml
+#   ACME_EMAIL          ACME account contact email (default: certs@puccia.org)
+#   CF_ZONE_ID          Cloudflare zone ID for puccia.org (auto-detected if unset)
+#   SOPS_AGE_KEY_FILE   Age key for decrypting secrets/nut.yaml and hosts/caddy/secrets.yaml
 set -euo pipefail
 
 MODE="${1:-all}"
@@ -117,10 +120,63 @@ setup_nut() {
   echo "==> NUT/UPS stack configured and running."
 }
 
+setup_acme() {
+  echo "==> Configuring Cloudflare ACME TLS on ${NODE_IP}..."
+  local acme_email="${ACME_EMAIL:-certs@puccia.org}"
+  local directory="https://acme-v02.api.letsencrypt.org/directory"
+  local token zone_id tos
+
+  token="$(sops_decrypt "${REPO_ROOT}/hosts/caddy/secrets.yaml" '["cloudflare_acme"]')"
+  zone_id="${CF_ZONE_ID:-$(curl -fsS -H "Authorization: Bearer ${token}" \
+    "https://api.cloudflare.com/client/v4/zones?name=puccia.org" \
+    | sed -n 's/.*"result":\[{"id":"\([^"]*\)".*/\1/p')}"
+  if [ -z "$zone_id" ]; then
+    echo "error: failed to detect Cloudflare Zone ID for puccia.org" >&2
+    exit 1
+  fi
+
+  tos="$(curl -fsS "$directory" | sed -n 's/.*"termsOfService":"\([^"]*\)".*/\1/p')"
+  if [ -z "$tos" ]; then
+    echo "error: failed to read Let's Encrypt termsOfService URL" >&2
+    exit 1
+  fi
+
+  ssh_node "set -euo pipefail
+    if ! pvenode acme account list 2>/dev/null | grep -q 'default'; then
+      pvesh create /cluster/acme/account \
+        --name default \
+        --contact '${acme_email}' \
+        --directory '${directory}' \
+        --tos_url '${tos}'
+    fi
+  "
+
+  printf 'CF_Token=%s\nCF_Zone_ID=%s\n' "$token" "$zone_id" \
+    | ssh_node "set -euo pipefail
+      tmp=\$(mktemp)
+      trap \"rm -f -- '\${tmp}'\" EXIT
+      chmod 0600 \"\$tmp\"
+      cat > \"\$tmp\"
+      if pvenode acme plugin list 2>/dev/null | grep -q 'cloudflare'; then
+        pvenode acme plugin set cloudflare --data \"\$tmp\" --validation-delay 30
+      else
+        pvenode acme plugin add dns cloudflare --api cf --data \"\$tmp\" --validation-delay 30
+      fi
+      rm -f \"\$tmp\"
+      pvenode config set \
+        --acme account=default \
+        --acmedomain0 pve.puccia.org,plugin=cloudflare \
+        --acmedomain1 host.puccia.org,plugin=cloudflare
+      pvenode acme cert order
+    "
+  echo "==> Proxmox VE ACME TLS ready (pve.puccia.org, host.puccia.org)."
+}
+
 case "$MODE" in
   all)
     setup_scrutiny
     setup_nut
+    setup_acme
     ;;
   scrutiny)
     setup_scrutiny
@@ -128,8 +184,11 @@ case "$MODE" in
   nut)
     setup_nut
     ;;
+  acme)
+    setup_acme
+    ;;
   *)
-    echo "usage: $0 [all|scrutiny|nut]" >&2
+    echo "usage: $0 [all|scrutiny|nut|acme]" >&2
     exit 1
     ;;
 esac

@@ -157,4 +157,16 @@ registration", leaving the UI empty.
 NUT belongs to the Proxmox node — the USB device and the shutdown command live
 there — so it is not part of the fleet. Install or update it with
 `./scripts/setup-proxmox-node.sh nut` (or run the script without arguments for
-both). Its files and event flow are in [ups.md](ups.md).
+all node-level tasks). Its files and event flow are in [ups.md](ups.md).
+
+## Proxmox VE TLS (ACME)
+
+The Proxmox web UI and API (`10.0.46.1:8006`) hold a Let's Encrypt certificate
+for `pve.puccia.org` (proxied by Caddy) and `host.puccia.org` (used directly by
+OpenTofu), issued via Cloudflare DNS-01 using the `cloudflare_acme` token from
+`hosts/caddy/secrets.yaml`. Proxmox renews it automatically; reapply on a fresh
+node with:
+
+```bash
+./scripts/setup-proxmox-node.sh acme
+```

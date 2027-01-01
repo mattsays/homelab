@@ -526,6 +526,21 @@
       startupOrder = 8;
     };
 
+    # --- Wallos -----------------------------------------------------------
+    #
+    # Subscription tracker with Kanidm OIDC and ntfy renewal notifications.
+    wallos = {
+      vmid = 227;
+      ip = "10.0.46.227";
+      cores = 1;
+      memory = 512;
+      diskSize = "8G";
+      domain = "subs.puccia.org";
+      # Holds /var/lib/wallos (SQLite database and uploaded logos).
+      lifecycle = "persistent";
+      startupOrder = 8;
+    };
+
     # --- Remote Linux builder ---------------------------------------------
     #
     # x86_64-linux builder for the Mac (nix-darwin distributedBuilds) and heavy

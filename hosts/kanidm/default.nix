@@ -194,6 +194,22 @@
           "email"
         ];
       };
+
+      # Subscription tracker. Wallos v6.3.0 handles the OIDC callback on
+      # /index.php and does not send PKCE parameters.
+      systems.oauth2.wallos = {
+        displayName = "Wallos";
+        originUrl = "https://subs.puccia.org/index.php";
+        originLanding = "https://subs.puccia.org/";
+        basicSecretFile = config.sops.secrets."wallos_oidc_secret".path;
+        allowInsecureClientDisablePkce = true;
+
+        scopeMaps.idm_all_persons = [
+          "openid"
+          "profile"
+          "email"
+        ];
+      };
     };
   };
 
@@ -336,6 +352,12 @@
   # The client secret of the monitoring hub; its copy lives in Beszel's
   # database, which is where PocketBase keeps the OAuth2 provider settings.
   sops.secrets."beszel_oidc_secret" = {
+    sopsFile = ./secrets.yaml;
+    owner = "kanidm";
+    mode = "0400";
+  };
+
+  sops.secrets."wallos_oidc_secret" = {
     sopsFile = ./secrets.yaml;
     owner = "kanidm";
     mode = "0400";

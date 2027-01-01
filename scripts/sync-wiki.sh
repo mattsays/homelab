@@ -34,6 +34,7 @@ declare -A PAGE_MAP=(
   ["secrets.md"]="Secrets"
   ["t3code.md"]="T3Code"
   ["ups.md"]="UPS"
+  ["wallos.md"]="Wallos"
 )
 
 # Remove previously generated markdown pages so renamed/deleted docs disappear.
@@ -98,6 +99,7 @@ colmena apply --on <host>        # update one service
 - [Nextcloud](Nextcloud) — files, calendar, contacts, and notes
 - [T3 Code](T3Code) — always-on coding assistant server
 - [Courses](Courses) — static course hub
+- [Wallos](Wallos) — subscription tracker
 EOF
 
 cat > "$WIKI_DIR/_Sidebar.md" <<EOF
@@ -120,6 +122,7 @@ cat > "$WIKI_DIR/_Sidebar.md" <<EOF
 - [Nextcloud](Nextcloud)
 - [T3 Code](T3Code)
 - [Courses](Courses)
+- [Wallos](Wallos)
 
 **Code**
 - [GitHub Repository](${REPO_URL})

@@ -30,12 +30,12 @@ An attrset when the route needs more:
 | `vhostOptions` | before it | `redir`, `encode`, `basic_auth` |
 
 ```nix
-# HTTPS upstream with a self-signed certificate
+# HTTPS upstream verified by SNI
 "pve.puccia.org" = {
   upstream = "https://10.0.46.1:8006";
   proxyOptions = ''
     transport http {
-      tls_insecure_skip_verify
+      tls_server_name pve.puccia.org
     }
   '';
 };
