@@ -23,8 +23,8 @@ renews its certificates, and `dns`/`ddns` are generated.
 
 - **PBS (nightly root-filesystem snapshots)** covers the stateful containers
   for fast rollback (including `playarr`, `downloadarr`, `controllarr`,
-  `couchdb`, `anki`, `chinese`, `wallos`, `ntfy`, `beszel`, `tailscale`,
-  `exit`, and `pippoquorum`).
+  `couchdb`, `anki`, `chinese`, `wallos`, `ntfy`, `beszel`, `tailscale`, and
+  `exit`).
 - **Excluded from PBS**:
   - Whole containers (`exclude` in `/etc/pve/jobs.cfg`): `builder` (`225`),
     `t3code` (`223`), `immich` (`219`, backed up to B2), `firefox` (`218`),
