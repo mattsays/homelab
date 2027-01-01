@@ -63,17 +63,20 @@ The tiers encode the dependency chain:
 
 ## Updating the base image
 
-Only when `modules/base.nix` changes, and only for containers created later.
+The base LXC template (`nixos-base-x86_64-linux.tar.xz`) is built automatically
+by `.github/workflows/build-base-image.yml` whenever `modules/base.nix` or
+`secrets/beszel-token.yaml` changes, and published to the `base-latest` GitHub
+Release.
+
+To refresh the template cached on Proxmox for future containers:
 
 ```bash
-nix build --print-out-paths .#nixosConfigurations.base.config.system.build.tarball
-scp -i ~/.ssh/puccia.key \
-  "$(nix build --print-out-paths .#nixosConfigurations.base.config.system.build.tarball)"/tarball/*.tar.xz \
-  root@10.0.46.1:/var/lib/vz/template/cache/
+curl -fL -o /var/lib/vz/template/cache/nixos-base-x86_64-linux.tar.xz \
+  https://github.com/mattsays/homelab/releases/download/base-latest/nixos-base-x86_64-linux.tar.xz
 ```
 
-Then point `topology.template` at the new file. Existing containers are
-unaffected: the template is ignored at plan time and matters only at creation.
+Existing containers are unaffected: the template is ignored at plan time and
+matters only at creation.
 
 ## When something breaks
 
@@ -135,7 +138,7 @@ unprivileged container cannot see them. The Proxmox node runs it daily from
 ```
 0 0 * * * root PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
   /opt/scrutiny/bin/scrutiny-collector-metrics-linux-amd64 run \
-  --api-endpoint "http://10.0.46.209:8080" >/dev/null 2>&1
+  --config /opt/scrutiny/config/collector.yaml >/dev/null 2>&1
 ```
 
 Install or update it with:

@@ -15,11 +15,12 @@ send_ntfy() {
     local priority="${3:-default}"
     local tags="${4:-electric_plug}"
     
-    curl -H "Title: $title" \
+    curl -fsS -m 5 \
+         -H "Title: $title" \
          -H "Priority: $priority" \
          -H "Tags: $tags" \
          -d "$message" \
-         "$NTFY_SERVER/$NTFY_TOPIC"
+         "$NTFY_SERVER/$NTFY_TOPIC" >/dev/null 2>&1 || true
 }
 
 # Function for logging
@@ -51,25 +52,13 @@ case $1 in
             "white_check_mark,electric_plug"
         ;;
     
-    lowbatt-shutdown)
-        # Ottieni lo stato attuale del UPS
-        STATUS=$(upsc apc@localhost ups.status 2>/dev/null)
-
-        # Se lo stato contiene "OL" (Online), è un falso allarme: NON spegnere
-        if [[ "$STATUS" == *"OL"* ]]; then
-             log_event "⚠️ LOW BATTERY ignorato: Il sistema è ancora ONLINE (Rete presente)."
-        else
-             # Se NON è Online (quindi è OB - On Battery), procedi allo spegnimento
-             log_event "🚨 LOW BATTERY! Starting shutdown"
-             send_ntfy \
-                "🚨 LOW BATTERY!" \
-                "UPS battery almost depleted. Automatic shutdown in progress to protect data." \
-                "$NTFY_PRIORITY_URGENT" \
-                "rotating_light,battery"
-            
-             # Start shutdown
-             /usr/local/bin/proxmox-ups-shutdown.sh &
-        fi
+    lowbatt)
+        log_event "🚨 LOW BATTERY! upsmon initiating shutdown"
+        send_ntfy \
+            "🚨 LOW BATTERY!" \
+            "UPS battery almost depleted. Automatic shutdown in progress to protect data." \
+            "$NTFY_PRIORITY_URGENT" \
+            "rotating_light,battery"
         ;;
 
     commbad)

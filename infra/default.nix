@@ -173,8 +173,8 @@ lib.recursiveUpdate
       insecure = true;
     };
 
-    # Passed as TF_VAR_proxmox_token="user@realm!tokenid=secret" at plan time,
-    # so it never lands in the generated JSON.
+    # Passed as TF_VAR_proxmox_password from secrets/homelab.yaml at plan/apply
+    # time, so it never lands in the generated JSON.
     variable.proxmox_password = {
       type = "string";
       sensitive = true;

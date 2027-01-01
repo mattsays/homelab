@@ -1,21 +1,18 @@
 #!/bin/bash
-logger "NUT: Starting VM and container shutdown"
+set -u
 
-# Stop all VMs
-for vmid in $(qm list | awk '{if(NR>1) print $1}'); do
-    logger "NUT: Stopping VM $vmid"
-    qm shutdown $vmid --timeout 60
-done
+# Prevent concurrent executions if triggered more than once.
+exec 9>/run/proxmox-ups-shutdown.lock
+flock -n 9 || exit 0
 
-# Stop all containers
-for ctid in $(pct list | awk '{if(NR>1) print $1}'); do
-    logger "NUT: Stopping CT $ctid"
-    pct shutdown $ctid --timeout 60
-done
+NODE="$(hostname -s)"
+logger "NUT: Stopping all VMs and containers on ${NODE} (respecting startup order)"
 
-# Wait for processes to complete
-sleep 90
+# stopall shuts down guests in reverse startupOrder (parallel per tier) and
+# waits until all shutdown tasks complete or hit the timeout.
+pvesh create "/nodes/${NODE}/stopall" --timeout 60 --force-stop 1 || \
+  logger "NUT: pvesh stopall returned non-zero; proceeding with host poweroff"
 
-# Power off the server
+sync
 logger "NUT: Shutting down Proxmox host"
 /sbin/shutdown -h now

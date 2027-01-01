@@ -65,9 +65,6 @@ creation_rules:
   - path_regex: hosts/vaultwarden/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host205]
-  - path_regex: hosts/beszel/secrets\.yaml$
-    key_groups:
-      - age: [*mac, *recovery, *host203]
   - path_regex: hosts/homebox/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host208]

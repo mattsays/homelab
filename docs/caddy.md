@@ -59,7 +59,7 @@ at activation.
 ## Routes outside the fleet
 
 `hosts/caddy/routes.nix` holds the routes of services that are not NixOS
-containers of the fleet: the Proxmox node, the music server, and PBS.
+containers of the fleet: the Proxmox node and PBS.
 
 `pbs` is the special one: its upstream is on the overlay network, and the proxy
 reaches it through the WireGuard interface (`wg0`, `10.0.0.7/32`) declared in

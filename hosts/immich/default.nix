@@ -114,7 +114,7 @@
     path = [
       pkgs.coreutils
       pkgs.curl
-      pkgs.postgresql
+      config.services.postgresql.package
       pkgs.restic
       pkgs.util-linux
     ];

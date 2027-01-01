@@ -92,8 +92,7 @@
         }
       ) topology.hosts;
 
-      # The workstation dev shell ships the tools used outside the fleet
-      # (Ansible for ansible/, OpenTofu for tofu/).
+      # Workstation dev shell with fleet management and editing tools.
       systems = [
         "aarch64-darwin"
         "x86_64-linux"
@@ -304,14 +303,16 @@
       devShells = forAllSystems (system: {
         default = nixpkgs.legacyPackages.${system}.mkShell {
           packages = with nixpkgs.legacyPackages.${system}; [
-            ansible
-            ansible-language-server
+            age
+            colmena.packages.${system}.colmena
+            nixfmt
             opentofu
-            opentofu-ls
+            sops
+            tofu-ls
           ];
         };
       });
 
-      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-rfc-style);
+      formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt);
     };
 }

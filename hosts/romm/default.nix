@@ -68,6 +68,11 @@
     "${config.services.romm.package}/bin/romm-worker scans streaming"
   );
 
+  # Pin romm UID/GID so they always match PUID/PGID passed to ROMarr and
+  # Compressatorium across container rebuilds.
+  users.users.romm.uid = 994;
+  users.groups.romm.gid = 993;
+
   # The module fixes the library at ${dataDir}/library; the 100 GB volume is
   # attached at /mnt/roms (topology.nix) and bound there.
   fileSystems."/var/lib/romm/library" = {
@@ -142,7 +147,7 @@
           fi
           hash="$(printf '%s' "$raw" | ${pkgs.coreutils}/bin/sha256sum | ${pkgs.coreutils}/bin/cut -d' ' -f1)"
 
-          ${pkgs.postgresql}/bin/psql -v ON_ERROR_STOP=1 -d romm \
+          ${config.services.postgresql.package}/bin/psql -v ON_ERROR_STOP=1 -d romm \
             -v t_name="$name" \
             -v t_user="$username" \
             -v t_scopes="$scopes" \
@@ -343,7 +348,7 @@
     backupPrepareCommand = ''
       install -d -m 0700 /var/backup/romm
       ${pkgs.util-linux}/bin/runuser -u postgres -- \
-        ${pkgs.postgresql}/bin/pg_dump -Fc --no-owner romm \
+        ${config.services.postgresql.package}/bin/pg_dump -Fc --no-owner romm \
         > /var/backup/romm/romm.dump
     '';
     paths = [

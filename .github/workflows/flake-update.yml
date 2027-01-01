@@ -1,0 +1,56 @@
+name: Update flake.lock
+
+on:
+  schedule:
+    # Weekly on Monday at 05:00 UTC.
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: flake-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Update flake inputs
+        run: nix flake update
+
+      - name: Create or update pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet flake.lock; then
+            echo "flake.lock is already up to date."
+            exit 0
+          fi
+
+          branch="chore/flake-update"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add flake.lock
+          git commit -m "chore: update flake.lock"
+          git push --force-with-lease origin "$branch"
+
+          if gh pr view "$branch" >/dev/null 2>&1; then
+            echo "Updated existing PR for $branch."
+          else
+            gh pr create \
+              --head "$branch" \
+              --base main \
+              --title "chore: update flake.lock" \
+              --body "Automated weekly \`nix flake update\` (pinned \`nixpkgs-unstable\` commit stays fixed)."
+          fi

@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets-check:
+    name: Verify sops encryption & no plaintext keys
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check all secret files are sops-encrypted
+        run: |
+          set -euo pipefail
+          failed=0
+          for f in secrets/*.yaml hosts/*/secrets.yaml hosts/*/*.enc; do
+            [ -f "$f" ] || continue
+            if ! grep -qE '(^sops:|"sops":)' "$f"; then
+              echo "::error file=$f::File is missing sops metadata (possible unencrypted secret)"
+              failed=1
+            fi
+          done
+          pattern='AGE-SECRET-KEY-''1'
+          if grep -rn --exclude-dir=.git --exclude-dir=.github "$pattern" .; then
+            echo "::error::Plaintext age private key detected in repository"
+            failed=1
+          fi
+          exit "$failed"
+
+  eval:
+    name: Evaluate NixOS hosts and OpenTofu infra
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Enable Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Evaluate infra package
+        run: nix eval .#packages.x86_64-linux.infra.drvPath
+
+      - name: Evaluate base and all fleet hosts
+        run: |
+          set -euo pipefail
+          nix eval .#nixosConfigurations.base.config.system.build.toplevel.drvPath
+          hosts=$(nix eval --json .#topology.hosts --apply 'builtins.attrNames' | jq -r '.[]')
+          for host in $hosts; do
+            echo "Evaluating $host..."
+            nix eval ".#nixosConfigurations.${host}.config.system.build.toplevel.drvPath" >/dev/null
+          done

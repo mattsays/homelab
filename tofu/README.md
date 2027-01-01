@@ -11,15 +11,9 @@ Working directory for OpenTofu. **Nothing here is versioned** except this file.
 The configuration lives in [`../infra/default.nix`](../infra/default.nix);
 `topology.nix` is the source of every value in it.
 
+Run via the flake app from the repository root (reads `proxmox_password` from
+`secrets/homelab.yaml` via sops):
+
 ```bash
-nix build --print-out-paths .#infra           # the JSON
-ln -sfn "$(nix build --print-out-paths .#infra)" config.tf.json
-
-# the token is the same one the legacy tree uses, composed for bpg
-eval "$(grep -E '^token_(id|secret)' ../terraform/secrets.tfvars \
-  | sed -E 's/^token_id *= *"?([^"]*)"?/TID=\1/; s/^token_secret *= *"?([^"]*)"?/TSEC=\1/')"
-export TF_VAR_proxmox_token="$TID=$TSEC"
-
-tofu plan
-tofu apply
+nix run .#infra-apply
 ```

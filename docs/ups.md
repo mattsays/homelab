@@ -54,19 +54,28 @@ systemctl is-active nut-driver@apc.service nut-server.service nut-monitor.servic
 
 ## Events
 
-`upssched.conf` turns raw UPS events into timers: on battery for 30 s notifies,
-a return within 30 s cancels and confirms, low battery waits 15 s before the
-shutdown, a communication failure waits 60 s. `upssched-cmd` sends the
-notifications to `https://ntfy.puccia.org/ups` and logs to
+`upssched.conf` turns raw UPS events into timers:
+
+- **On battery (`ONBATT`)**: waits 30 s before notifying (ignores brief flickers).
+  If power returns before 30 s, the timer is cancelled silently; if it returns
+  afterward, `onbatt-resolved` confirms restoration.
+- **Low battery (`LOWBATT`)**: sends an immediate urgent notification while
+  `upsmon` triggers `SHUTDOWNCMD` after `FINALDELAY` (5 s).
+- **Communication loss (`COMMBAD` / `NOCOMM`)**: waits 60 s / 30 s before
+  alerting, and cancels on `COMMOK`.
+- **Replace battery (`REPLBATT`)** and **forced shutdown (`FSD`)**: notify
+  immediately.
+
+`upssched-cmd` sends notifications to `https://ntfy.puccia.org/ups` (with a 5 s
+timeout so a down network never blocks shutdown) and logs to
 `/var/log/nut-events.log`.
 
 ## The shutdown
 
-On low battery, `upsmon` runs `proxmox-ups-shutdown.sh`, which stops every VM
-(`qm shutdown --timeout 60`), every container (`pct shutdown --timeout 60`),
-waits 90 seconds for them, then powers the node off. The wait is what gives the
-guests time to flush; shortening it is what turns a power event into a corrupted
-filesystem.
+On low battery or forced shutdown, `upsmon` runs `proxmox-ups-shutdown.sh`
+(guarded by `flock`). The script calls `pvesh create /nodes/puccia/stopall --timeout 60 --force-stop 1`
+so Proxmox stops every VM and container in reverse `startupOrder`, syncs disks,
+and powers off the node.
 
 ## PeaNUT
 

@@ -23,7 +23,7 @@ SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt" \
 
 | File | Encrypted for | Contains |
 | --- | --- | --- |
-| `secrets/homelab.yaml` | admin + recovery | the Proxmox API token, used by `infra-apply` |
+| `secrets/homelab.yaml` | admin + recovery | the Proxmox `root@pam` password, used by `infra-apply` |
 | `secrets/hostkeys.yaml` | admin + recovery | one age key per VMID |
 | `hosts/<svc>/secrets.yaml` | that VMID + admin + recovery | the service's own values |
 | `secrets/beszel-token.yaml` | every VMID + admin + recovery | agent token and the hub's public key |
@@ -85,7 +85,7 @@ opaque error.
 | --- | --- | --- |
 | Cloudflare (ACME) | Zone → DNS → Edit on `puccia.org`, Zone → Read | Cloudflare → API Tokens → Roll |
 | Cloudflare (ddns) | Zone → DNS → Edit on `puccia.org` | same, a separate token |
-| Proxmox API token | `PVEAuditor` + `VM.*` / `Datastore.AllocateSpace` on `/` | Datacenter → Permissions → API Tokens |
+| Proxmox `root@pam` password | full host access (required for LXC device passthrough) | `passwd root` on the Proxmox node, then update `secrets/homelab.yaml` |
 | Beszel agent | — | hub → Settings → Tokens |
 | SSH private key | — | `pct enter <vmid>`, or change the public half in `modules/base.nix` |
 

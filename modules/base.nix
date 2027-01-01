@@ -56,7 +56,13 @@
       "cache.puccia.org-1:Xp5kH77CwQdhmvPfNrw1qE9jGuyPg6HmF4u4G6/A+eI="
     ];
     connect-timeout = 3;
+    # Trigger automatic GC before small 8 GB container disks fill up during deploys.
+    min-free = lib.mkDefault (512 * 1024 * 1024);
+    max-free = lib.mkDefault (2 * 1024 * 1024 * 1024);
   };
+
+  # Cap journald disk usage on small container root filesystems.
+  services.journald.settings.Journal.SystemMaxUse = "100M";
 
   # Every deploy adds a generation and Colmena does not clean up. In a 4-6 GB
   # container two closures are already most of the disk, so the GC is not
@@ -122,7 +128,7 @@
         curl -fsS -m 10 \
           -H "Title: Backups" \
           -H "Priority: high" \
-          -d "Backup failed on $host" \
+          -d "Backup failed on $host ($unit)" \
           https://ntfy.puccia.org/backups || true
       ''} %i";
     };
