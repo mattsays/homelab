@@ -326,8 +326,9 @@
   };
 
   # --- offsite backup (Backblaze B2 + restic) ------------------------------
-  # Backs up the PostgreSQL dump, user saves/states (assets), and scraped
-  # covers/metadata (resources). The 100 GB ROM library is intentionally excluded.
+  # Backs up the PostgreSQL dump, user saves/states (assets), scraped
+  # covers/metadata (resources), and ROMarr config/state. The 100 GB ROM
+  # library is intentionally excluded.
   sops.secrets."b2_key_id".sopsFile = ./secrets.yaml;
   sops.secrets."b2_app_key".sopsFile = ./secrets.yaml;
   sops.secrets."restic_password".sopsFile = ./secrets.yaml;
@@ -350,11 +351,22 @@
       ${pkgs.util-linux}/bin/runuser -u postgres -- \
         ${config.services.postgresql.package}/bin/pg_dump -Fc --no-owner romm \
         > /var/backup/romm/romm.dump
+      if [ -f /var/lib/romarr/backlog.db ]; then
+        ${pkgs.sqlite}/bin/sqlite3 /var/lib/romarr/backlog.db \
+          ".backup '/var/backup/romm/romarr-backlog.db'"
+      fi
     '';
     paths = [
       "/var/backup/romm/romm.dump"
+      "/var/backup/romm/romarr-backlog.db"
       "/var/lib/romm/assets"
       "/var/lib/romm/resources"
+      "/var/lib/romarr"
+    ];
+    exclude = [
+      "/var/lib/romarr/backlog.db"
+      "/var/lib/romarr/backlog.db-wal"
+      "/var/lib/romarr/backlog.db-shm"
     ];
     pruneOpts = [
       "--keep-daily 7"

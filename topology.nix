@@ -404,7 +404,8 @@
       memory = 1024;
       diskSize = "8G";
       domain = "controllarr.puccia.org";
-      lifecycle = "ephemeral";
+      # holds the Sonarr/Radarr databases and cross-seed state
+      lifecycle = "persistent";
       # Privileged like every consumer of the library (uid table consistency);
       # the library itself is a host bind mount, not an NFS one.
       unprivileged = false;
