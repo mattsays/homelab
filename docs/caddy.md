@@ -64,5 +64,5 @@ containers of the fleet: the Proxmox node and PBS.
 `pbs` is the special one: its upstream is on the overlay network, and the proxy
 reaches it through the WireGuard interface (`wg0`, `10.0.0.7/32`) declared in
 `hosts/caddy/default.nix`. The tunnel belongs to this host, so nothing else is
-needed to reach `10.0.0.8:8007`; the certificate on the PBS side is self-signed,
-so it is not verified.
+needed to reach `10.0.0.8:8007`; PBS holds its own Let's Encrypt certificate for
+`pbs.puccia.org` (ACME DNS-01 via Cloudflare), verified by SNI.

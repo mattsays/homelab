@@ -19,13 +19,13 @@
   };
 
   # PBS, over the WireGuard interface this host owns (see
-  # hosts/caddy/default.nix). The certificate on the PBS side is self-signed,
-  # so it is not verified here.
+  # hosts/caddy/default.nix). PBS holds its own Let's Encrypt cert for
+  # pbs.puccia.org (ACME DNS-01 via Cloudflare).
   "pbs.puccia.org" = {
-    upstream = "10.0.0.8:8007";
+    upstream = "https://10.0.0.8:8007";
     proxyOptions = ''
       transport http {
-        tls_insecure_skip_verify
+        tls_server_name pbs.puccia.org
       }
     '';
   };
