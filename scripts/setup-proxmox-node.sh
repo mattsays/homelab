@@ -3,9 +3,10 @@
 #   - scrutiny collector (needs direct access to physical disks for SMART)
 #   - NUT/UPS stack (owns the USB UPS device and powers off guests + node)
 #   - Proxmox VE ACME TLS certificate (Cloudflare DNS-01 for pve.puccia.org)
+#   - WireGuard overlay route (10.0.0.0/24 via 10.0.46.221 on vmbr1)
 #
 # Run from the repository root (on builder or any host with SSH + sops access):
-#   ./scripts/setup-proxmox-node.sh [all|scrutiny|nut|acme]
+#   ./scripts/setup-proxmox-node.sh [all|scrutiny|nut|acme|route]
 #
 # Optional env vars:
 #   NODE_IP             Proxmox node IP/host (default: 10.0.46.1)
@@ -171,11 +172,37 @@ setup_acme() {
   echo "==> Proxmox VE ACME TLS ready (pve.puccia.org)."
 }
 
+setup_route() {
+  echo "==> Configuring static route 10.0.0.0/24 via 10.0.46.221 on ${NODE_IP}..."
+  ssh_node "set -euo pipefail
+    cat > /etc/systemd/system/wireguard-overlay-route.service <<'UNIT'
+[Unit]
+Description=Route WireGuard overlay (10.0.0.0/24) via CT 221 (wireguard)
+After=networking.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/sbin/ip route replace 10.0.0.0/24 via 10.0.46.221 dev vmbr1
+ExecStop=/sbin/ip route del 10.0.0.0/24 via 10.0.46.221 dev vmbr1
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+    systemctl daemon-reload
+    systemctl enable --now wireguard-overlay-route.service
+    ip route show 10.0.0.0/24
+  "
+  echo "==> WireGuard overlay route ready."
+}
+
 case "$MODE" in
   all)
     setup_scrutiny
     setup_nut
     setup_acme
+    setup_route
     ;;
   scrutiny)
     setup_scrutiny
@@ -186,8 +213,11 @@ case "$MODE" in
   acme)
     setup_acme
     ;;
+  route)
+    setup_route
+    ;;
   *)
-    echo "usage: $0 [all|scrutiny|nut|acme]" >&2
+    echo "usage: $0 [all|scrutiny|nut|acme|route]" >&2
     exit 1
     ;;
 esac

@@ -13,7 +13,12 @@ let
 in
 {
   networking.wireguard.interfaces.wg0 = {
-    ips = [ "10.0.0.1/24" ];
+    ips = [
+      "10.0.0.1/24"
+      # Secondary address used for SNAT of LAN -> wg0 traffic so Oracle
+      # (whose OCI VCN gateway on enp0s6 is also 10.0.0.1) replies over wg0.
+      "10.0.0.254/32"
+    ];
     listenPort = 51820;
     mtu = 1420;
     privateKeyFile = config.sops.secrets."wg_private_key".path;
@@ -73,6 +78,14 @@ in
     enable = true;
     internalInterfaces = [ "wg0" ];
     externalInterface = "eth0";
+    # Forward LAN (including singbox clients) and WireGuard peers to other
+    # WireGuard peers (such as Oracle at 10.0.0.8). SNAT LAN -> wg0 traffic
+    # onto 10.0.0.254 to avoid colliding with Oracle's 10.0.0.1 OCI gateway.
+    extraCommands = ''
+      iptables -A nixos-filter-forward -i eth0 -o wg0 -j ACCEPT
+      iptables -A nixos-filter-forward -i wg0 -o wg0 -j ACCEPT
+      iptables -t nat -A nixos-nat-post -s 10.0.46.0/24 -o wg0 -j SNAT --to-source 10.0.0.254
+    '';
   };
 
   networking.firewall.allowedUDPPorts = [ 51820 ];
