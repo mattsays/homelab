@@ -82,7 +82,9 @@ setup_nut() {
   echo "==> Configuring NUT/UPS stack on ${NODE_IP}..."
   local tmpdir
   tmpdir="$(mktemp -d)"
-  trap 'rm -rf "$tmpdir"' EXIT
+  # Expand $tmpdir now so the EXIT trap still cleans up after this function returns.
+  # shellcheck disable=SC2064
+  trap "rm -rf -- '${tmpdir}'" EXIT
   chmod 0700 "$tmpdir"
 
   local pw
