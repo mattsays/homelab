@@ -17,6 +17,7 @@
       environment = {
         WEB_HOST = "0.0.0.0";
         WEB_PORT = "3000";
+        AUTH_DISABLED = "true";
         TZ = "Europe/Rome";
       };
 
