@@ -23,6 +23,7 @@
     '';
     path = "/run/peanut/settings.yml";
     owner = "1000";
+    group = "1000";
     mode = "0400";
     restartUnits = [ "podman-peanut.service" ];
   };
