@@ -59,8 +59,9 @@ systemctl is-active nut-driver@apc.service nut-server.service nut-monitor.servic
 - **On battery (`ONBATT`)**: waits 30 s before notifying (ignores brief flickers).
   If power returns before 30 s, the timer is cancelled silently; if it returns
   afterward, `onbatt-resolved` confirms restoration.
-- **Low battery (`LOWBATT`)**: sends an immediate urgent notification while
-  `upsmon` triggers `SHUTDOWNCMD` after `FINALDELAY` (5 s).
+- **Low battery (`LOWBATT`)**: checks `ups.status` and ignores spurious `LB`
+  events while the UPS is online (`OL`); otherwise sends an immediate urgent
+  notification while `upsmon` triggers `SHUTDOWNCMD` after `FINALDELAY` (5 s).
 - **Communication loss (`COMMBAD` / `NOCOMM`)**: waits 60 s / 30 s before
   alerting, and cancels on `COMMOK`.
 - **Replace battery (`REPLBATT`)** and **forced shutdown (`FSD`)**: notify

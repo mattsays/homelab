@@ -53,7 +53,12 @@ case $1 in
         ;;
     
     lowbatt)
-        log_event "🚨 LOW BATTERY! upsmon initiating shutdown"
+        ups_status="$(upsc apc@localhost ups.status 2>/dev/null || true)"
+        if [[ " $ups_status " == *" OL "* ]]; then
+            log_event "Ignoring LOWBATT while UPS is online (status: $ups_status)"
+            exit 0
+        fi
+        log_event "🚨 LOW BATTERY! upsmon initiating shutdown (status: ${ups_status:-unknown})"
         send_ntfy \
             "🚨 LOW BATTERY!" \
             "UPS battery almost depleted. Automatic shutdown in progress to protect data." \
