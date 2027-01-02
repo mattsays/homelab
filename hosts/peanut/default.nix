@@ -8,6 +8,13 @@
   ...
 }:
 {
+  users.groups.peanut.gid = 1000;
+  users.users.peanut = {
+    isSystemUser = true;
+    uid = 1000;
+    group = "peanut";
+  };
+
   sops.secrets."peanut_password" = {
     sopsFile = ./secrets.yaml;
     key = "peanut_password";
@@ -22,8 +29,8 @@
           PASSWORD: "${config.sops.placeholder."peanut_password"}"
     '';
     path = "/run/peanut/settings.yml";
-    owner = "1000";
-    group = "1000";
+    owner = "peanut";
+    group = "peanut";
     mode = "0400";
     restartUnits = [ "podman-peanut.service" ];
   };
