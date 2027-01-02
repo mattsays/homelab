@@ -14,6 +14,7 @@ not shut down. This is the one service of the lab outside the fleet.
 | `nut-monitor` (upsmon) | node |
 | `upssched` and `upssched-cmd` | node |
 | `proxmox-ups-shutdown.sh` | node, `/usr/local/bin` |
+| `ups-battery-test.sh` | node, `/usr/local/bin` (cron: monthly 1st 03:00) |
 | PeaNUT (dashboard) | CT 217, `nut.puccia.org` |
 
 ## The files
@@ -77,9 +78,20 @@ timeout so a down network never blocks shutdown) and logs to
 ## The shutdown
 
 On low battery or forced shutdown, `upsmon` runs `proxmox-ups-shutdown.sh`
-(guarded by `flock`). The script calls `pvesh create /nodes/puccia/stopall --timeout 60 --force-stop 1`
+(guarded by `flock`). The script sends an urgent ntfy notification (with a 5 s
+timeout), calls `pvesh create /nodes/puccia/stopall --timeout 60 --force-stop 1`
 so Proxmox stops every VM and container in reverse `startupOrder`, syncs disks,
-and powers off the node.
+and powers off the node. With `allow_killpower` enabled, NUT can cut UPS
+output power via `/lib/systemd/system-shutdown/nutshutdown` once the host
+powers off (`ups.delay.shutdown` is fixed at `20` s on the BX750MI firmware).
+
+## Scheduled battery test
+
+`/etc/cron.d/ups-battery-test` runs `/usr/local/bin/ups-battery-test.sh` on the
+1st of each month at `03:00`. It skips when the UPS is not online or below
+`90%` charge, triggers `test.battery.start.quick`, logs the result to
+`/var/log/nut-events.log`, and sends a high-priority ntfy alert if the test
+does not report `Done and passed`.
 
 ## PeaNUT
 

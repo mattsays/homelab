@@ -112,13 +112,28 @@ setup_nut() {
     "${tmpdir}/upsmon.conf" \
     "root@${NODE_IP}:/etc/nut/"
   scp_node "${REPO_ROOT}/nut/proxmox-ups-shutdown.sh" "root@${NODE_IP}:/usr/local/bin/proxmox-ups-shutdown.sh"
+  scp_node "${REPO_ROOT}/nut/ups-battery-test.sh" "root@${NODE_IP}:/usr/local/bin/ups-battery-test.sh"
 
   ssh_node "set -euo pipefail
     chown root:nut /etc/nut/upsd.users /etc/nut/upsmon.conf
     chmod 0640 /etc/nut/upsd.users /etc/nut/upsmon.conf
-    chmod 0755 /etc/nut/upssched-cmd /usr/local/bin/proxmox-ups-shutdown.sh
+    chmod 0755 /etc/nut/upssched-cmd /usr/local/bin/proxmox-ups-shutdown.sh /usr/local/bin/ups-battery-test.sh
+    cat > /etc/cron.d/ups-battery-test <<'CRON'
+0 3 1 * * root /usr/local/bin/ups-battery-test.sh
+CRON
+    chmod 0644 /etc/cron.d/ups-battery-test
     systemctl enable nut-driver@apc.service nut-server.service nut-monitor.service
-    systemctl restart nut-driver@apc.service nut-server.service nut-monitor.service
+    systemctl restart nut-driver@apc.service nut-server.service nut-monitor.service || true
+    admin_pw=\$(awk '\$1 == \"MONITOR\" { print \$5; exit }' /etc/nut/upsmon.conf)
+    for _ in \$(seq 1 15); do
+      st=\$(upsc apc@localhost ups.status 2>/dev/null || true)
+      if [ -n \"\$st\" ] && [ \"\$st\" != \"WAIT\" ]; then
+        if upsrw -u admin -p \"\$admin_pw\" -s driver.flag.allow_killpower=1 apc@localhost >/dev/null 2>&1; then
+          break
+        fi
+      fi
+      sleep 1
+    done
   "
   echo "==> NUT/UPS stack configured and running."
 }
