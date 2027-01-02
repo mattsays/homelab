@@ -80,6 +80,6 @@ and powers off the node.
 
 ## PeaNUT
 
-CT 217 serves the dashboard at `nut.puccia.org` and reads `upsd` on
-`10.0.46.1:3493`. The list of NUT servers is kept in the browser, so a fresh
-browser needs it added once.
+CT 217 serves the dashboard at `nut.puccia.org` with built-in authentication
+disabled (`AUTH_DISABLED=true`). `settings.yml` is pre-populated declaratively
+at `/config/settings.yml` to read `upsd` on `10.0.46.1:3493`.

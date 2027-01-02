@@ -1,10 +1,18 @@
 # PeaNUT, the UPS dashboard, as the upstream image: it is a Next.js app that
 # talks to NUT over TCP, and the upstream container is the only packaged
-# distribution. The settings live in the browser, so the volume only keeps the
-# small config the image writes at start.
+# distribution. SETTINGS_FILE points at /config/settings.yml inside the image,
+# which is pre-populated declaratively with the Proxmox node's upsd server.
 {
+  pkgs,
   ...
 }:
+let
+  settingsFile = pkgs.writeText "peanut-settings.yml" ''
+    NUT_SERVERS:
+      - HOST: "10.0.46.1"
+        PORT: 3493
+  '';
+in
 {
   virtualisation.oci-containers = {
     backend = "podman";
@@ -21,7 +29,10 @@
         TZ = "Europe/Rome";
       };
 
-      volumes = [ "peanut-config:/app/config" ];
+      volumes = [
+        "peanut-config:/config"
+        "${settingsFile}:/config/settings.yml:ro"
+      ];
     };
   };
 
