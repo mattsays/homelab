@@ -84,6 +84,9 @@ so Proxmox stops every VM and container in reverse `startupOrder`, syncs disks,
 and powers off the node. With `allow_killpower` enabled, NUT can cut UPS
 output power via `/lib/systemd/system-shutdown/nutshutdown` once the host
 powers off (`ups.delay.shutdown` is fixed at `20` s on the BX750MI firmware).
+`POWEROFF_WAIT=60` in `nut.conf` avoids power-race limbo: if utility power
+returns during shutdown and the UPS stays on, `nutshutdown` forces a reboot
+after `60` s instead of leaving the node powered off.
 
 ## Scheduled battery test
 
