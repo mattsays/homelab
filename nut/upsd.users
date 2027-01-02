@@ -2,3 +2,14 @@
   password = CHANGEME
   actions = SET
   instcmds = ALL
+
+[peanut]
+  password = PEANUT_PASSWORD
+  instcmds = beeper.disable
+  instcmds = beeper.enable
+  instcmds = beeper.mute
+  instcmds = beeper.off
+  instcmds = beeper.on
+  instcmds = test.battery.start.deep
+  instcmds = test.battery.start.quick
+  instcmds = test.battery.stop

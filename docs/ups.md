@@ -18,15 +18,18 @@ not shut down. This is the one service of the lab outside the fleet.
 
 ## The files
 
-`nut/` mirrors `/etc/nut` plus the shutdown script. Two files carry the admin
-password and are stored with `CHANGEME`:
+`nut/` mirrors `/etc/nut` plus the shutdown script. Two files carry passwords
+and are stored with placeholders:
 
-- `upsd.users` — the account upsd accepts: `[admin]`, `actions = SET`,
-  `instcmds = ALL`;
+- `upsd.users` — two accounts upsd accepts:
+  - `[admin]` (`CHANGEME`): `actions = SET`, `instcmds = ALL` (used by `upsmon`);
+  - `[peanut]` (`PEANUT_PASSWORD`): safe instant commands only (battery tests
+    and beeper control — no power-off or reboot commands);
 - `upsmon.conf` — `MONITOR apc@localhost 1 admin CHANGEME master`.
 
-The real password is `admin_password` in `secrets/nut.yaml`, encrypted with
-sops.
+The real passwords are `admin_password` and `peanut_password` in
+`secrets/nut.yaml` (and `peanut_password` is mirrored in
+`hosts/peanut/secrets.yaml` for CT 217), encrypted with sops.
 
 ## Installing or updating
 
@@ -81,5 +84,7 @@ and powers off the node.
 ## PeaNUT
 
 CT 217 serves the dashboard at `nut.puccia.org` with built-in authentication
-disabled (`AUTH_DISABLED=true`). `settings.yml` is pre-populated declaratively
-at `/config/settings.yml` to read `upsd` on `10.0.46.1:3493`.
+disabled (`AUTH_DISABLED=true`). `/run/peanut/settings.yml` is rendered from
+`hosts/peanut/secrets.yaml` and mounted at `/config/settings.yml:ro` to read
+`upsd` on `10.0.46.1:3493` using the scoped `[peanut]` account for safe
+instant commands (battery tests and beeper control).

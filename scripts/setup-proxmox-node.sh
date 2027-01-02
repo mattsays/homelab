@@ -91,12 +91,14 @@ setup_nut() {
   trap "rm -rf -- '${tmpdir}'" EXIT
   chmod 0700 "$tmpdir"
 
-  local pw
+  local pw pw_escaped peanut_pw peanut_pw_escaped
   pw="$(sops_decrypt "${REPO_ROOT}/secrets/nut.yaml" '["admin_password"]')"
-  local pw_escaped
   pw_escaped="$(printf '%s' "$pw" | sed -e 's/[\/&|]/\\&/g')"
+  peanut_pw="$(sops_decrypt "${REPO_ROOT}/secrets/nut.yaml" '["peanut_password"]')"
+  peanut_pw_escaped="$(printf '%s' "$peanut_pw" | sed -e 's/[\/&|]/\\&/g')"
 
-  sed "s|CHANGEME|${pw_escaped}|g" "${REPO_ROOT}/nut/upsd.users" > "${tmpdir}/upsd.users"
+  sed -e "s|CHANGEME|${pw_escaped}|g" -e "s|PEANUT_PASSWORD|${peanut_pw_escaped}|g" \
+    "${REPO_ROOT}/nut/upsd.users" > "${tmpdir}/upsd.users"
   sed "s|CHANGEME|${pw_escaped}|g" "${REPO_ROOT}/nut/upsmon.conf" > "${tmpdir}/upsmon.conf"
   chmod 0600 "${tmpdir}/upsd.users" "${tmpdir}/upsmon.conf"
 

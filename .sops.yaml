@@ -78,6 +78,9 @@ creation_rules:
   - path_regex: hosts/anki/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host216]
+  - path_regex: hosts/peanut/secrets\.yaml$
+    key_groups:
+      - age: [*mac, *recovery, *host217]
   - path_regex: hosts/immich/secrets\.yaml$
     key_groups:
       - age: [*mac, *recovery, *host219]
